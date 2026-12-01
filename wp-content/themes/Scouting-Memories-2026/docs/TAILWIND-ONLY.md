@@ -57,6 +57,24 @@ of that. He checks the page source. Anything that is not a Tailwind utility clas
   Tailwind only builds classes that appear as whole literal strings in a file: never build a
   class name from pieces.
 
+## The PDF viewer
+
+- The viewer on a memory is printed by the Scouting PDF Embedder plugin, which belongs to the
+  live (Bootstrap) site too: it prints `card`, `btn btn-sm btn-outline-secondary`, `d-flex`,
+  `<i class="bi bi-...">` and so on. That plugin is not edited for this theme.
+- The core plugin swaps them as the content is handed out (`the_content`, after the viewer is
+  built): `scouting-memories-core/src/Pdf/ViewerMarkup.php` finds each part by the marks the
+  viewer's own script uses (`data-pdf-viewer`, `data-pdf-role`, `data-pdf-control`),
+  `ViewerClasses.php` holds the Tailwind class list of each part (Bootstrap 5.3's values), and
+  `ViewerIcons.php` draws the eight Bootstrap Icons as inline SVGs.
+- What the viewer's script writes later (the turning circle, "Unable to display this document")
+  is dressed from its parent with arbitrary variants (`[&>[aria-hidden]]:...`).
+- The button that is switched on is styled with `aria-pressed:`; Bootstrap's tooltips are the
+  browser's own `title` hints.
+- The viewer's own stylesheet (`scouting-pdf-viewer.css`: the page column, full screen, phones)
+  still loads with the viewer. It is the plugin's, not the theme's.
+- Guarded by `tests/e2e/pdf-viewer.spec.cjs`.
+
 ## Scripts
 
 - `javascript/script.js` is the main entry (bundled by esbuild into `theme/js/script.min.js`).

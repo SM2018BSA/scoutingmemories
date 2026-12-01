@@ -25,7 +25,7 @@ async function findings(page, notes) {
 	const lines = [];
 	for (const v of results.violations.filter((x) => x.impact === 'critical' || x.impact === 'serious')) {
 		const nodes = v.nodes.filter((n) => {
-			const known = knownIssue(v.id, n.target.join(' '));
+			const known = knownIssue(v.id, n.target.join(' '), n.html);
 			if (known) notes.add(`${known.owner}: ${v.id} on ${n.target.join(' ')} (${known.why})`);
 			return !known;
 		});

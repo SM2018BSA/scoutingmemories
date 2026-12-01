@@ -33,6 +33,9 @@ final class Plugin {
 		if ( ! defined( 'SM_THEME_DELEGATES_TO_CORE' ) || ! SM_THEME_DELEGATES_TO_CORE ) {
 			return; // the active theme carries its own copies of the domain code
 		}
+		// The Tailwind theme has no Bootstrap: the PDF viewer's box, buttons and pictures get
+		// Tailwind classes and SVGs (the viewer plugin itself is not changed).
+		( new Pdf\ViewerMarkup( new Pdf\ViewerIcons() ) )->register();
 		if ( ! self::formidable_present() ) {
 			add_action( 'admin_notices', [ self::class, 'formidable_notice' ] );
 			return;
