@@ -4,8 +4,9 @@
  * "or" line that sets the two ways of searching apart.
  *
  * It is WordPress's own search: a GET form that sends `s` to the home address,
- * answered by search.php. What the words are looked for in (titles, the text
- * inside the PDFs, the indexing) is decided by the plugins, not here.
+ * answered by search.php. What the words are looked for in (titles and the text
+ * inside the PDFs; the indexing too when the tick box sends `sm_indexing`) is
+ * decided by the core plugin, not here.
  *
  * Included by search-form.php and search-form2.php, which set $smem_label and
  * $smem_field (each form's own field shape). A form of its own, placed before
@@ -17,6 +18,9 @@
  * (javascript/text-search.js, the Alpine part textSearch; the form's data attribute carries
  * the address of WordPress's own search). Without scripts it is a plain search field.
  *
+ * The tick box sits above the field, not under it: the list of suggestions opens
+ * under the field and would cover it.
+ *
  * The icon is Heroicons' magnifying-glass (MIT licence).
  *
  * @package Scouting_Memories_2026
@@ -25,7 +29,13 @@
 ?>
 
 <form role="search" method="get" class="mb-2 w-full text-left" action="<?php echo esc_url( home_url( '/' ) ); ?>" x-data="textSearch" data-suggest-url="<?php echo esc_url( rest_url( 'wp/v2/search' ) ); ?>">
-	<label class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( $smem_label, 'font-bold' ) ); ?>" for="text_search"><?php esc_html_e( 'Search by text', 'scouting-memories-2026' ); ?></label>
+	<label class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( $smem_label, 'block font-bold' ) ); ?>" for="text_search"><?php esc_html_e( 'Search by text', 'scouting-memories-2026' ); ?></label>
+	<div class="mb-2">
+		<label class="inline-flex cursor-pointer items-start gap-2" for="text_search_indexing">
+			<input type="checkbox" name="sm_indexing" id="text_search_indexing" value="1" class="mt-1 size-4 shrink-0 accent-blue" <?php checked( (bool) get_query_var( 'sm_indexing' ) ); ?>>
+			<span><?php esc_html_e( 'Also search the indexing (state, council, lodge, camp)', 'scouting-memories-2026' ); ?></span>
+		</label>
+	</div>
 	<div class="flex flex-col items-stretch gap-2 sm:flex-row">
 		<div class="relative min-w-0 flex-1">
 			<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="pointer-events-none absolute top-1/2 left-3 z-10 size-5 -translate-y-1/2 text-grey" aria-hidden="true" focusable="false">
@@ -35,7 +45,7 @@
 		</div>
 		<button type="submit" class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::BTN, Scouting_Memories_2026_UI::BTN_PRIMARY ) ); ?>"><?php esc_html_e( 'Search', 'scouting-memories-2026' ); ?></button>
 	</div>
-	<p id="text_search_help" class="<?php echo esc_attr( Scouting_Memories_2026_UI::HELP ); ?>"><?php esc_html_e( 'Type words to search the titles, the text inside the PDFs, and the indexing (state, council, lodge, camp).', 'scouting-memories-2026' ); ?></p>
+	<p id="text_search_help" class="<?php echo esc_attr( Scouting_Memories_2026_UI::HELP ); ?>"><?php esc_html_e( 'Type words to search the titles and the text inside the PDFs. Tick the box to search the indexing too.', 'scouting-memories-2026' ); ?></p>
 </form>
 
 <?php if ( ! isset( $smem_text_search_separator ) || $smem_text_search_separator ) : ?>

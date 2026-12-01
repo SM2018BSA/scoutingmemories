@@ -74,17 +74,21 @@ function plain(html) {
 /**
  * Asks WordPress for the memories that match the typed words.
  *
- * @param {string} address The search address.
- * @param {string} words   The typed words.
+ * @param {string}  address      The search address.
+ * @param {string}  words        The typed words.
+ * @param {boolean} withIndexing The "Also search the indexing" box is ticked.
  * @return {Promise<Array>} The suggestions: { url, title, cover, line }.
  */
-async function suggest(address, words) {
+async function suggest(address, words, withIndexing) {
 	const url = new URL(address, window.location.href);
 	url.searchParams.set('search', words);
 	url.searchParams.set('type', 'post');
 	url.searchParams.set('subtype', 'post');
 	url.searchParams.set('per_page', String(SUGGESTIONS));
 	url.searchParams.set('sm_suggest', '1');
+	if (withIndexing) {
+		url.searchParams.set('sm_indexing', '1');
+	}
 	url.searchParams.set('_fields', 'id,title,url,sm_cover,sm_line');
 
 	const response = await fetch(url, {
@@ -113,6 +117,8 @@ function makeBox(form, field) {
 	const address = form.dataset.suggestUrl || '';
 	const fieldLook = field.className;
 	const placeholder = field.getAttribute('placeholder') || '';
+	// The "Also search the indexing" tick box.
+	const indexing = form.querySelector('input[name="sm_indexing"]');
 	let turn = 0;
 	// The words in the box as the visitor last typed them.
 	let typed = '';
@@ -148,7 +154,7 @@ function makeBox(form, field) {
 		shouldLoad: (words) => words.trim().length >= MIN_LETTERS,
 		load(words, done) {
 			const mine = ++turn;
-			suggest(address, words.trim())
+			suggest(address, words.trim(), !!(indexing && indexing.checked))
 				.then((found) => {
 					if (mine !== turn) {
 						done();
@@ -229,6 +235,18 @@ function makeBox(form, field) {
 			box.setTextboxValue(typed);
 		}
 	});
+
+	// The tick box changes what is searched: the suggestions for the typed words are asked for again.
+	if (indexing) {
+		indexing.addEventListener('change', () => {
+			box.clearOptions();
+			if (typed.trim().length >= MIN_LETTERS) {
+				box.focus();
+				box.setTextboxValue(typed);
+				box.load(typed);
+			}
+		});
+	}
 
 	// The Search button: send the words as typed, even when no row was picked.
 	form.addEventListener('submit', (event) => {

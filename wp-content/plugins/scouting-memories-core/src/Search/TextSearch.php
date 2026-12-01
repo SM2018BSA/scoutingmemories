@@ -10,9 +10,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * One job: widen WordPress's own search (the main query of a `?s=` request, and the
  * suggestions' query, which carries QUERY_MARK). WordPress looks at titles and content. Here
- * two more groups of posts are added to its list: those whose PDFs hold the words (the text
- * the OCR tool read, kept with each post) and those whose indexing (state, council, lodge,
- * camp) holds the words. Paging, counts and the results template stay WordPress's own.
+ * the posts whose PDFs hold the words (the text the OCR tool read, kept with each post) are
+ * added to its list, and, when the visitor ticked "Also search the indexing" (the query
+ * variable INDEXING_VAR), the posts whose indexing (state, council, lodge, camp) holds the
+ * words. Paging, counts and the results template stay WordPress's own.
  *
  * The words are the ones WordPress itself cuts the search into (its `search_terms`: common
  * words dropped, a "quoted phrase" kept whole), so every part of the search reads the typed
@@ -33,6 +34,9 @@ final class TextSearch {
 
 	/** A query carrying this mark is widened like the main search (the suggestions use it). */
 	public const QUERY_MARK = 'sm_text_search';
+
+	/** The query variable (and the tick box's name) that adds the indexing to the search. */
+	public const INDEXING_VAR = 'sm_indexing';
 
 	private IndexingMatcher $indexing;
 	private PdfText $pdf_text;
@@ -55,9 +59,21 @@ final class TextSearch {
 	}
 
 	public function register(): void {
+		add_filter( 'query_vars', [ $this, 'allow_indexing_var' ] );
 		add_action( 'pre_get_posts', [ $this, 'widen' ], 20 );
 		add_filter( 'posts_search', [ $this, 'drop_word_test' ], 20, 2 );
 		add_filter( 'sm_text_search_pdf_hits', [ $this, 'pdf_hits' ], 10, 2 );
+	}
+
+	/**
+	 * Lets WordPress read the tick box's variable from the address of a search.
+	 *
+	 * @param string[] $vars The query variables WordPress accepts.
+	 * @return string[]
+	 */
+	public function allow_indexing_var( $vars ) {
+		$vars[] = self::INDEXING_VAR;
+		return $vars;
 	}
 
 	public function widen( \WP_Query $query ): void {
@@ -70,7 +86,7 @@ final class TextSearch {
 			return;
 		}
 
-		$found = $this->find( $search, $type ? $type : 'any' );
+		$found = $this->find( $search, $type ? $type : 'any', (bool) $query->get( self::INDEXING_VAR ) );
 		if ( ! $found['indexing'] && ! $found['pdf'] ) {
 			return; // nothing more than WordPress finds by itself: the search stays as it was
 		}
@@ -117,14 +133,15 @@ final class TextSearch {
 	}
 
 	/**
-	 * @param string          $search The typed text.
-	 * @param string|string[] $type   Post type(s) of the search.
+	 * @param string          $search        The typed text.
+	 * @param string|string[] $type          Post type(s) of the search.
+	 * @param bool            $with_indexing The indexing is searched too.
 	 * @return array{own:int[],indexing:int[],pdf:int[],pdf_words:string[]} What WordPress's own search finds,
-	 *         what the indexing and the PDFs' text add, and the words looked for in the PDFs.
+	 *         what the indexing (when asked for) and the PDFs' text add, and the words looked for in the PDFs.
 	 */
-	private function find( string $search, $type ): array {
+	private function find( string $search, $type, bool $with_indexing ): array {
 		$statuses  = current_user_can( 'read_private_posts' ) ? [ 'publish', 'private' ] : [ 'publish' ];
-		$cache_key = md5( (string) wp_json_encode( [ $search, $type, $statuses ] ) ) . ':' . wp_cache_get_last_changed( 'posts' ) . ':' . wp_cache_get_last_changed( 'terms' );
+		$cache_key = md5( (string) wp_json_encode( [ $search, $type, $statuses, $with_indexing ] ) ) . ':' . wp_cache_get_last_changed( 'posts' ) . ':' . wp_cache_get_last_changed( 'terms' );
 		$found     = wp_cache_get( $cache_key, self::CACHE_GROUP );
 		if ( is_array( $found ) ) {
 			return $found;
@@ -158,7 +175,7 @@ final class TextSearch {
 
 		$found = [
 			'own'       => array_map( 'intval', $own->posts ),
-			'indexing'  => $words ? $this->indexing->posts_with( $words, $statuses ) : [],
+			'indexing'  => ( $with_indexing && $words ) ? $this->indexing->posts_with( $words, $statuses ) : [],
 			'pdf'       => $this->pdfs->posts_with( $pdf_words, $statuses ),
 			'pdf_words' => $pdf_words,
 		];
