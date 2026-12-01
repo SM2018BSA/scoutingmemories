@@ -24,6 +24,9 @@ final class Plugin {
 		add_action( 'after_setup_theme', [ self::class, 'wire' ] );
 		// Test sites only (never the live site): the floating box that shows the pages as another kind of user.
 		Dev\RoleSwitcher::register();
+		// Whatever the theme: the addresses of the site's stored files go out as https, and a picture's
+		// other sizes are never offered from a place they are not.
+		( new Content\StorageLinks() )->register();
 	}
 
 	public static function wire(): void {
