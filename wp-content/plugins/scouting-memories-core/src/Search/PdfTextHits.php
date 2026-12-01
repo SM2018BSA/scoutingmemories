@@ -70,15 +70,23 @@ final class PdfTextHits {
 	 * @return string[]
 	 */
 	private function words_in( string $text, array $words ): array {
-		$lower = mb_strtolower( $text );
-		return array_values(
-			array_filter(
-				$words,
-				static function ( $word ) use ( $lower ): bool {
-					return false !== mb_strpos( $lower, $word );
-				}
-			)
-		);
+		// A long PDF has hundreds of pages. A word of plain letters and digits is looked for
+		// byte by byte, which is many times quicker than first turning the page to lower case;
+		// only a word with other letters (accents) needs that.
+		$lower = null;
+		$found = [];
+		foreach ( $words as $word ) {
+			if ( ! preg_match( '/[^[:ascii:]]/', $word ) ) {
+				$holds = false !== stripos( $text, $word );
+			} else {
+				$lower = $lower ?? mb_strtolower( $text );
+				$holds = false !== mb_strpos( $lower, $word );
+			}
+			if ( $holds ) {
+				$found[] = $word;
+			}
+		}
+		return $found;
 	}
 
 	/**
