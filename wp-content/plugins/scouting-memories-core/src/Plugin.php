@@ -91,7 +91,10 @@ final class Plugin {
 		// their PDFs (read by the OCR tool, kept with each post) and through their indexing.
 		$state_names = new Search\StateNames();
 		$pdf_text    = new Search\PdfText();
-		( new Search\TextSearch( new Search\IndexingMatcher( $state_names ), $pdf_text, new Search\PdfTextMatcher( $pdf_text ), new Search\PdfTextHits( $pdf_text ) ) )->register();
+		// A quick-to-search copy of the PDFs' word lists; it is thrown away whenever a word list changes.
+		$pdf_words = new Search\PdfWordIndex( $pdf_text );
+		$pdf_words->register();
+		( new Search\TextSearch( new Search\IndexingMatcher( $state_names ), $pdf_text, new Search\PdfTextMatcher( $pdf_text, $pdf_words ), new Search\PdfTextHits( $pdf_text ) ) )->register();
 		// Suggestions while typing in that box, each with its PDF's cover picture.
 		( new Search\Suggestions( new Search\CoverPicture(), new Search\IndexingLine( $state_names ) ) )->register();
 	}
