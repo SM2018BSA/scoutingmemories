@@ -86,5 +86,13 @@ final class Plugin {
 		$search_form->setup_hooks();
 
 		Ajax::register();
+
+		// The text search box: WordPress's own search, widened with the posts found through the text of
+		// their PDFs (read by the OCR tool, kept with each post) and through their indexing.
+		$state_names = new Search\StateNames();
+		$pdf_text    = new Search\PdfText();
+		( new Search\TextSearch( new Search\IndexingMatcher( $state_names ), $pdf_text, new Search\PdfTextMatcher( $pdf_text ), new Search\PdfTextHits( $pdf_text ) ) )->register();
+		// Suggestions while typing in that box, each with its PDF's cover picture.
+		( new Search\Suggestions( new Search\CoverPicture(), new Search\IndexingLine( $state_names ) ) )->register();
 	}
 }

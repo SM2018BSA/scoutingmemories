@@ -1,0 +1,198 @@
+// The text search box above the search forms: it is there at every screen size, it suggests
+// memories while a visitor types (each with a small picture), and it finds posts through their
+// titles, the text inside their PDFs and their indexing. Read-only.
+//
+// The words below are from the site's real data (the OCR'd PDF text is copied in, see the
+// guide "Text search"):
+//   shawondossee     only inside PDF text (no title, no indexing)
+//   Talequah         only in the indexing (a Ten Mile River camp), in no title or PDF
+//   Wabaningo Story  a post's title
+//   Camp Ed Murphy   a memory whose PDF has a cover picture
+//   brooklyn         memories that are pictures (patches)
+const { test, expect } = require('@playwright/test');
+const { BasePage } = require('./pages/BasePage.cjs');
+const { VIEWPORTS } = require('./support/Viewports.cjs');
+
+const PLACES = [
+	{
+		name: 'front page',
+		path: '/',
+		// The search form is the middle pane of the front page: open it.
+		reveal: (page) => page.locator('label[for="front-search"]').click(),
+	},
+	{ name: 'info page', path: '/info-page/', reveal: async () => {} },
+];
+
+const box = (page) => page.locator('form[role="search"]');
+// The field a visitor types in (the suggestions box puts its own in front of the form's field).
+const field = (page) => box(page).locator('input[inputmode="search"]');
+const rows = (page) => box(page).locator('[data-selectable]');
+const cards = (page) => page.locator('main article');
+const pdfLines = (page) => page.locator('[data-pdf-search-hit]');
+
+/** Opens the Info Page and types the words into the box, as a visitor would. */
+async function type(page, words) {
+	const view = new BasePage(page);
+	await view.open('/info-page/');
+	await field(page).click();
+	await field(page).pressSequentially(words, { delay: 30 });
+	return view;
+}
+
+/** Types the words and presses the Search button: the results page. */
+async function search(page, words) {
+	const view = await type(page, words);
+	await Promise.all([page.waitForURL(/[?&]s=/), box(page).getByRole('button', { name: 'Search' }).click()]);
+	return view;
+}
+
+for (const place of PLACES) {
+	test(`${place.name}: the text search box sits above the indexing form at every screen size`, async ({ page }) => {
+		const view = new BasePage(page);
+		await page.setViewportSize({ width: VIEWPORTS[0].width, height: VIEWPORTS[0].height });
+		await view.open(place.path);
+		await place.reveal(page);
+
+		const oldForm = page.locator('form[x-data="memorySearch"]');
+
+		for (const viewport of VIEWPORTS) {
+			await view.resize(viewport);
+			const at = `${place.name} at ${viewport.name}`;
+
+			await expect.soft(page.getByText('Search by text', { exact: true }), at).toBeVisible();
+			await expect.soft(field(page), at).toBeVisible();
+			await expect.soft(box(page).locator('svg').first(), `${at}: icon`).toBeVisible();
+			await expect.soft(box(page).getByRole('button', { name: 'Search' }), at).toBeVisible();
+			await expect.soft(page.getByText('or', { exact: true }), `${at}: separator`).toBeVisible();
+			await expect.soft(oldForm.getByText('Select the following optional fields to search memories.'), at).toBeVisible();
+
+			// Above the old form, and inside the screen.
+			const [boxAt, formAt] = [await box(page).boundingBox(), await oldForm.boundingBox()];
+			expect.soft(boxAt.y + boxAt.height, `${at}: box is above the indexing form`).toBeLessThanOrEqual(formAt.y);
+			expect.soft(boxAt.x, `${at}: box starts inside the screen`).toBeGreaterThanOrEqual(0);
+			expect.soft(boxAt.x + boxAt.width, `${at}: box ends inside the screen`).toBeLessThanOrEqual(viewport.width + 1);
+
+			expect.soft(await view.problems(viewport), at).toEqual([]);
+		}
+
+		// Two separate forms: the text box is not inside the indexing form, which still posts to WordPress as before.
+		await expect(oldForm.locator('form[role="search"]')).toHaveCount(0);
+		await expect(oldForm).toHaveAttribute('action', /admin-post\.php$/);
+		await expect(oldForm.locator('input[name="action"]')).toHaveValue('search_form');
+		await expect(oldForm.locator('#select_state')).toHaveCount(1);
+		await expect(oldForm.getByRole('button', { name: 'Submit' })).toBeVisible();
+	});
+}
+
+test.describe('suggestions while typing', () => {
+	test('memories are suggested with a picture, left-justified, in readable words', async ({ page }) => {
+		const view = await type(page, 'brooklyn');
+
+		// The typed words themselves come first; then the memories.
+		await expect(rows(page).first()).toContainText('Search for “brooklyn”');
+		await expect(rows(page).first()).toContainText('See all results');
+		await expect(rows(page).nth(1)).toBeVisible();
+		expect(await rows(page).count()).toBeLessThanOrEqual(7);
+
+		const memory = rows(page).nth(1);
+		await expect(memory).toContainText(/Brooklyn/i);
+		// Its own small picture, from the site's storage.
+		await expect(memory.locator('img')).toHaveAttribute('src', /^https:\/\/.+\.(jpe?g|png|gif|webp)$/i);
+		// Left-justified, and no machine spelling (Camp_Wabaningo_16145) in what a visitor reads.
+		expect(await memory.evaluate((el) => getComputedStyle(el).textAlign)).toMatch(/^(left|start)$/);
+		expect(await memory.innerText()).not.toMatch(/_/);
+
+		// The list stays inside the screen on a phone.
+		await view.resize(VIEWPORTS[0]);
+		const listAt = await box(page).locator('[role="listbox"]').boundingBox();
+		expect(listAt.x).toBeGreaterThanOrEqual(0);
+		expect(listAt.x + listAt.width).toBeLessThanOrEqual(VIEWPORTS[0].width + 1);
+		expect(view.jsErrors).toEqual([]);
+	});
+
+	test("a memory with a PDF shows the PDF's cover picture", async ({ page }) => {
+		await type(page, 'Camp Ed Murphy');
+
+		const memory = rows(page).filter({ hasText: 'Buffalo Trails' }).first();
+		await expect(memory.locator('img')).toHaveAttribute('src', /-pdf-\d+x\d+\.jpg$/);
+	});
+
+	test('a memory whose PDF has no cover picture shows a page icon', async ({ page }) => {
+		await type(page, 'Wabaningo Story');
+
+		const memory = rows(page).filter({ hasText: 'The Wabaningo Story 1921 to 1970' }).first();
+		await expect(memory.locator('svg')).toBeVisible();
+		await expect(memory.locator('img')).toHaveCount(0);
+		await expect(memory).toContainText('Illinois');
+	});
+
+	test('clicking a suggestion opens that memory', async ({ page }) => {
+		await type(page, 'Wabaningo Story');
+
+		const memory = rows(page).filter({ hasText: 'The Wabaningo Story 1921 to 1970' }).first();
+		await Promise.all([page.waitForURL(/\/the-wabaningo-story-1921-to-1970\/$/), memory.click()]);
+	});
+
+	test('pressing Enter opens the full results page', async ({ page }) => {
+		await type(page, 'Talequah');
+
+		await expect(rows(page).first()).toContainText('Search for “Talequah”');
+		await Promise.all([page.waitForURL(/[?&]s=Talequah/), page.keyboard.press('Enter')]);
+		await expect(page.locator('h1')).toContainText('Search Results for: Talequah');
+	});
+
+	test.describe('with scripts switched off', () => {
+		test.use({ javaScriptEnabled: false });
+
+		test('the box is a plain search field and still searches', async ({ page }) => {
+			await page.goto('/info-page/');
+			await page.locator('#text_search').fill('Talequah');
+			await Promise.all([page.waitForURL(/[?&]s=Talequah/), box(page).getByRole('button', { name: 'Search' }).click()]);
+			expect(await cards(page).count()).toBeGreaterThan(0);
+		});
+	});
+});
+
+test('a word that is only inside a PDF finds the post and names the pages', async ({ page }) => {
+	await search(page, 'shawondossee');
+
+	await expect(page.locator('h1')).toContainText('Search Results for: shawondossee');
+	expect(await cards(page).count()).toBeGreaterThan(0);
+
+	const line = pdfLines(page).first();
+	// The page of the PDF the word is on, and the words around it with the word marked.
+	await expect(line).toContainText(/Found in the PDF text, page \d+:/);
+	await expect(line.locator('mark').first()).toHaveText(/shawondossee/i);
+	// Left-justified.
+	expect(await line.evaluate((el) => getComputedStyle(el).textAlign)).toMatch(/^(left|start)$/);
+});
+
+test('a camp name finds the posts indexed to that camp', async ({ page }) => {
+	await search(page, 'Talequah');
+
+	expect(await cards(page).count()).toBeGreaterThan(0);
+	// Found through the indexing, which each result card prints.
+	await expect(cards(page).first()).toContainText(/Talequah/i);
+	await expect(pdfLines(page)).toHaveCount(0);
+});
+
+test('a state name finds the posts indexed to that state', async ({ page }) => {
+	await search(page, 'Alabama');
+
+	expect(await cards(page).count()).toBeGreaterThan(0);
+	await expect(page.locator('main')).toContainText('State: AL');
+});
+
+test("a word in a title is still found (WordPress's own search)", async ({ page }) => {
+	await search(page, 'Wabaningo Story');
+
+	await expect(cards(page).first().locator('h2')).toContainText('The Wabaningo Story 1921 to 1970');
+});
+
+test('a word found nowhere shows the nothing found page', async ({ page }) => {
+	const view = await search(page, 'zzqqxxnothing');
+
+	await expect(cards(page)).toHaveCount(0);
+	await expect(page.locator('main')).toContainText('Nothing Found');
+	expect(view.response.status()).toBe(200);
+});

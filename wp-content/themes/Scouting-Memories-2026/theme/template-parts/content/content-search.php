@@ -42,3 +42,10 @@
 		</footer>
 	</div>
 </article><!-- #post-<?php the_ID(); ?> -->
+
+<?php
+// A result found through its PDF: the pages the searched words are on (core plugin's text search).
+$smem_pdf_hits = is_search() ? apply_filters( 'sm_text_search_pdf_hits', array(), get_the_ID() ) : array(); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- the core plugin's hook.
+if ( ! empty( $smem_pdf_hits['pages'] ) ) {
+	get_template_part( 'template-parts/search/pdf-hits', null, array( 'hits' => $smem_pdf_hits ) );
+}

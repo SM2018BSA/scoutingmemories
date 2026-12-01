@@ -4,6 +4,8 @@
  * core plugin's SearchForm::show_form(), which provides $smem_states_options.
  * Submits to admin-post action search_form, which redirects to the Info Page.
  *
+ * Above it sits the text search box (text-search.php), a form of its own.
+ *
  * The form is the Alpine component memorySearch (javascript/search.js); the
  * admin-ajax address and the nonce its lists need travel in the form's data
  * attributes.
@@ -16,6 +18,10 @@ $smem_field = Scouting_Memories_2026_UI::FIELD;
 ?>
 
 <div class="w-full flex-auto p-4">
+	<div class="px-3">
+		<?php require __DIR__ . '/text-search.php'; ?>
+	</div>
+
 	<form method="post" enctype="multipart/form-data" class="-mx-3 flex w-full flex-wrap px-3" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" x-data="memorySearch" data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'search_form' ) ); ?>">
 		<?php wp_nonce_field( 'search_form', 'search_nonce' ); ?>
 		<input type="hidden" name="action" value="search_form">

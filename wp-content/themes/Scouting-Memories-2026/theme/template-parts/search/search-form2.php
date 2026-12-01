@@ -17,6 +17,8 @@ $smem_field = 'block w-full appearance-none rounded-none border border-field-lin
 ?>
 
 <div class="mx-auto w-full flex-auto p-4">
+	<?php require __DIR__ . '/text-search.php'; ?>
+
 	<form method="post" enctype="multipart/form-data" class="-mx-3 flex flex-wrap" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" x-data="memorySearch" data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'search_form' ) ); ?>">
 		<?php wp_nonce_field( 'search_form', 'search_nonce' ); ?>
 		<input type="hidden" name="action" value="search_form">

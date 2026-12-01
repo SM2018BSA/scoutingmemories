@@ -19,6 +19,7 @@ import Alpine from 'alpinejs';
 import registerSearch from './search.js';
 import registerAccount from './account.js';
 import registerMedia from './media.js';
+import registerTextSearch from './text-search.js';
 
 /**
  * The small-screen menu: one button, one panel (template-parts/layout/header-content.php).
@@ -209,6 +210,7 @@ Alpine.data('memoryBox', () => ({
 registerSearch(Alpine);
 registerAccount(Alpine);
 registerMedia(Alpine);
+registerTextSearch(Alpine);
 
 window.Alpine = Alpine;
 
