@@ -136,23 +136,57 @@ class Entry {
 	 * Compares with SQL LIKE, so "_" and "%" act as wildcards. Prints the
 	 * database error, if any.
 	 *
+	 * Looking in any field means reading the whole entries table, which takes a
+	 * long time on a page that asks for many names. A caller that knows what
+	 * kind of thing the key names passes the field that kind keeps its key in
+	 * ($key_field_id): the entries are then found through the table's index.
+	 * Only when nothing is found there does the search fall back to any field,
+	 * as before. Each answer is remembered for the rest of the request.
+	 *
 	 * @global wpdb $wpdb WordPress database abstraction object.
 	 *
-	 * @param string|string[] $field_key Value to look for, usually a slug.
+	 * @param string|string[] $field_key    Value to look for, usually a slug.
+	 * @param int             $key_field_id Optional. The field this kind of key is kept in
+	 *                                      (e.g. AACAMP_CAMP_SLUG_FID). Default 0: any field.
 	 * @return string|null ID of the first matching entry, or null if none.
 	 */
-	public static function get_field_id_from_key( $field_key ) {
+	public static function get_field_id_from_key( $field_key, $key_field_id = 0 ) {
 		if ( is_array( $field_key ) ) {
 			$field_key = implode( ",", $field_key );
 		}
+		$key_field_id = (int) $key_field_id;
+		$field_key    = (string) $field_key;
 		global $wpdb;
-		$entry_id = $wpdb->get_var( $wpdb->prepare( "SELECT item_id FROM $wpdb->prefix" . "frm_item_metas WHERE meta_value LIKE %s", $field_key ) );
-		if ( $wpdb->last_error !== '' ) {
-			$wpdb->print_error();
+
+		if ( $key_field_id ) {
+			if ( ! isset( self::$ids_by_key[ $key_field_id ] ) || ! array_key_exists( $field_key, self::$ids_by_key[ $key_field_id ] ) ) {
+				self::$ids_by_key[ $key_field_id ][ $field_key ] = $wpdb->get_var( $wpdb->prepare( "SELECT item_id FROM $wpdb->prefix" . "frm_item_metas WHERE field_id = %d AND meta_value LIKE %s ORDER BY id LIMIT 1", $key_field_id, $field_key ) );
+				if ( $wpdb->last_error !== '' ) {
+					$wpdb->print_error();
+				}
+			}
+			if ( null !== self::$ids_by_key[ $key_field_id ][ $field_key ] ) {
+				return self::$ids_by_key[ $key_field_id ][ $field_key ];
+			}
 		}
 
-		return $entry_id;
+		if ( ! array_key_exists( $field_key, self::$ids_by_key[0] ) ) {
+			self::$ids_by_key[0][ $field_key ] = $wpdb->get_var( $wpdb->prepare( "SELECT item_id FROM $wpdb->prefix" . "frm_item_metas WHERE meta_value LIKE %s", $field_key ) );
+			if ( $wpdb->last_error !== '' ) {
+				$wpdb->print_error();
+			}
+		}
+
+		return self::$ids_by_key[0][ $field_key ];
 	}
+
+	/**
+	 * Answers get_field_id_from_key() has already given in this request:
+	 * field ID (0: any field) => key => entry ID or null.
+	 *
+	 * @var array<int,array<string,string|null>>
+	 */
+	private static $ids_by_key = array( 0 => array() );
 
 	/**
 	 * Replaces the stored value for one field of any entry.

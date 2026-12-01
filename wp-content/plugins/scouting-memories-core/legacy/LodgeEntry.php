@@ -178,7 +178,7 @@ class LodgeEntry extends Entry {
 
 
 	public static function get_lodge_name($lodge_slug) {
-		$entry_id = Entry::get_field_id_from_key($lodge_slug);
+		$entry_id = Entry::get_field_id_from_key($lodge_slug, AALODGE_LODGE_SLUG_FID);
 		$entry = new Entry($entry_id);
 		if (isset($entry->entry_array) && is_array($entry->entry_array) && array_key_exists('al_lodge_name', $entry->entry_array)) {
 			return $entry->entry_array['al_lodge_name'];

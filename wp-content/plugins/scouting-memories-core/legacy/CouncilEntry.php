@@ -134,7 +134,7 @@ class CouncilEntry extends Entry {
 	}
 
 	public static function get_council_name($council_slug) {
-		$entry_id = Entry::get_field_id_from_key($council_slug);
+		$entry_id = Entry::get_field_id_from_key($council_slug, AACOUNCIL_COUNCIL_SLUG_FID);
 		$entry = new Entry($entry_id);
 		if (isset($entry->entry_array) && is_array($entry->entry_array) && array_key_exists('council_name', $entry->entry_array)) {
 			return $entry->entry_array['council_name'];
@@ -143,7 +143,7 @@ class CouncilEntry extends Entry {
 	}
 
 	public static function get_council_number($council_slug) {
-		$entry_id = Entry::get_field_id_from_key($council_slug);
+		$entry_id = Entry::get_field_id_from_key($council_slug, AACOUNCIL_COUNCIL_SLUG_FID);
 		$entry = new Entry($entry_id);
 		if (isset($entry->entry_array) && is_array($entry->entry_array) && array_key_exists('council_num', $entry->entry_array)) {
 			return $entry->entry_array['council_num'];

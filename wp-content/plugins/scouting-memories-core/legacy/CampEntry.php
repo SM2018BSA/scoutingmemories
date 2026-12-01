@@ -193,7 +193,7 @@ class CampEntry extends Entry
 
     public static function get_camp_name($camp_slug)
     {
-        $entry_id = Entry::get_field_id_from_key($camp_slug);
+        $entry_id = Entry::get_field_id_from_key($camp_slug, AACAMP_CAMP_SLUG_FID);
         $entry = new Entry($entry_id);
         if (!is_null($entry->entry_array)) {
             if (array_key_exists('ac_camp_name', $entry->entry_array)) {
