@@ -3,7 +3,8 @@
  *
  * One job: while a visitor types, list the memories that match, each with its PDF's cover
  * picture, so one can be opened straight away. The first row is always the typed words
- * themselves ("Search for ..."), which opens the full results page; pressing Enter picks it.
+ * themselves ("Search for ..."), which opens the search page; pressing Enter picks it. The
+ * list scrolls on its own when it is long, and a button under it also opens the search page.
  *
  * The suggestions come from WordPress's own search address (/wp-json/wp/v2/search), fetched
  * with `fetch`. The list is a Tom Select box. Tom Select's stylesheet is never loaded: every
@@ -18,7 +19,7 @@
 import TomSelect from 'tom-select';
 
 /* How many memories are suggested, and from how many typed letters on. */
-const SUGGESTIONS = 6;
+const SUGGESTIONS = 12;
 const MIN_LETTERS = 3;
 
 /* The look of the box, part by part. The box itself takes the field's own classes. */
@@ -30,7 +31,11 @@ const LOOK = {
 	input: 'block w-full border-0 bg-transparent p-0 text-base leading-normal text-ink outline-0 placeholder:text-grey focus:ring-0 focus:outline-0',
 	dropdown:
 		'absolute top-full left-0 z-50 mt-1 w-full rounded-md border border-field-line bg-white text-left shadow-lg',
-	dropdownContent: 'max-h-[70vh] overflow-y-auto',
+	// The list never grows past the screen: beyond this height it scrolls on its own.
+	dropdownContent:
+		'max-h-[min(24rem,50vh)] overflow-y-auto overscroll-contain',
+	// Under the list, always in view: the way to the search page.
+	footer: 'block w-full cursor-pointer rounded-b-md border-t border-field-line bg-light px-3 py-2 text-left text-base leading-normal font-medium text-blue underline hover:text-blue-link-hover focus-visible:ring-4 focus-visible:ring-blue/25 focus-visible:outline-0',
 	// One row; Tom Select marks the one under the pointer or the keys "active".
 	option: 'flex cursor-pointer items-start gap-3 border-b border-line px-3 py-2 text-left text-base leading-normal text-ink last:border-b-0 [&.active]:bg-light',
 	// The picture box: the cover of the PDF, or a page icon when there is none.
@@ -112,6 +117,11 @@ function makeBox(form, field) {
 	// The words in the box as the visitor last typed them.
 	let typed = '';
 
+	// On the search page the field arrives holding the searched words. They go into the typing
+	// field (below), where they can be changed, not into the box as a picked choice.
+	const searched = field.value.trim();
+	field.value = '';
+
 	// The box checks for an empty search itself (see the submit handler below).
 	field.removeAttribute('required');
 	// Tom Select copies the field's classes onto its wrapper; the look belongs on the box only.
@@ -188,6 +198,26 @@ function makeBox(form, field) {
 		},
 	});
 	field.classList.add(HIDDEN_FIELD);
+
+	if (searched !== '') {
+		typed = searched;
+		box.setTextboxValue(searched);
+	}
+
+	// Under the list: a button that sends the typed words to the search page.
+	box.dropdown.insertAdjacentHTML(
+		'beforeend',
+		`<button type="submit" class="${LOOK.footer}">See all results on the search page</button>`
+	);
+	// Pressing it must not take the cursor out of the box first: the list would close under the pointer.
+	box.dropdown.lastElementChild.addEventListener('mousedown', (event) =>
+		event.preventDefault()
+	);
+
+	// The whole list is brought into view when it opens or grows, so its end is never off the screen.
+	const showList = () => box.dropdown.scrollIntoView({ block: 'nearest' });
+	box.on('dropdown_open', showList);
+	box.on('load', () => window.requestAnimationFrame(showList));
 
 	// Tom Select empties its typing field when the visitor clicks elsewhere (the Search button,
 	// for one). The words are kept here and put back, so the box never loses what was typed.

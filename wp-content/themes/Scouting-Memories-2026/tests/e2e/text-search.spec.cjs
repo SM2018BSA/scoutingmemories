@@ -42,7 +42,7 @@ async function type(page, words) {
 /** Types the words and presses the Search button: the results page. */
 async function search(page, words) {
 	const view = await type(page, words);
-	await Promise.all([page.waitForURL(/[?&]s=/), box(page).getByRole('button', { name: 'Search' }).click()]);
+	await Promise.all([page.waitForURL(/[?&]s=/), box(page).getByRole('button', { name: 'Search', exact: true }).click()]);
 	return view;
 }
 
@@ -62,7 +62,7 @@ for (const place of PLACES) {
 			await expect.soft(page.getByText('Search by text', { exact: true }), at).toBeVisible();
 			await expect.soft(field(page), at).toBeVisible();
 			await expect.soft(box(page).locator('svg').first(), `${at}: icon`).toBeVisible();
-			await expect.soft(box(page).getByRole('button', { name: 'Search' }), at).toBeVisible();
+			await expect.soft(box(page).getByRole('button', { name: 'Search', exact: true }), at).toBeVisible();
 			await expect.soft(page.getByText('or', { exact: true }), `${at}: separator`).toBeVisible();
 			await expect.soft(oldForm.getByText('Select the following optional fields to search memories.'), at).toBeVisible();
 
@@ -92,7 +92,7 @@ test.describe('suggestions while typing', () => {
 		await expect(rows(page).first()).toContainText('Search for “brooklyn”');
 		await expect(rows(page).first()).toContainText('See all results');
 		await expect(rows(page).nth(1)).toBeVisible();
-		expect(await rows(page).count()).toBeLessThanOrEqual(7);
+		expect(await rows(page).count()).toBeLessThanOrEqual(13);
 
 		const memory = rows(page).nth(1);
 		await expect(memory).toContainText(/Brooklyn/i);
@@ -141,13 +141,60 @@ test.describe('suggestions while typing', () => {
 		await expect(page.locator('h1')).toContainText('Search Results for: Talequah');
 	});
 
+	test('a long list scrolls on its own and never runs off the screen', async ({ page }) => {
+		const view = new BasePage(page);
+		await page.setViewportSize({ width: 1082, height: 800 });
+		await view.open('/');
+		await page.locator('label[for="front-search"]').click();
+		await field(page).click();
+		await field(page).pressSequentially('new york', { delay: 30 });
+		await expect(rows(page).nth(7)).toBeAttached();
+
+		const list = box(page).locator('[role="listbox"]');
+		const seeAll = box(page).getByRole('button', { name: 'See all results on the search page' });
+		// More memories than fit: the list scrolls inside itself.
+		expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY === 'auto')).toBe(true);
+		// The whole list, and the button under it, are on the screen.
+		await expect(seeAll).toBeInViewport({ ratio: 1 });
+		const listAt = await list.boundingBox();
+		expect(listAt.y).toBeGreaterThanOrEqual(0);
+		expect(listAt.y + listAt.height).toBeLessThanOrEqual(800);
+		// The last memory is reached by scrolling the list, not the page.
+		await rows(page).last().scrollIntoViewIfNeeded();
+		await expect(rows(page).last()).toBeInViewport();
+		await expect(seeAll).toBeInViewport({ ratio: 1 });
+	});
+
+	test('the button under the list opens the search page with the words in its box', async ({ page }) => {
+		const view = await type(page, 'Talequah');
+		await expect(rows(page).nth(1)).toBeVisible();
+
+		await Promise.all([page.waitForURL(/[?&]s=Talequah/), box(page).getByRole('button', { name: 'See all results on the search page' }).click()]);
+
+		// The search page: the box with the words in it, how many were found, and no second form.
+		await expect(page.locator('h1')).toContainText('Search Results for: Talequah');
+		await expect(field(page)).toHaveValue('Talequah');
+		await expect(page.locator('main')).toContainText(/\d+ memor(y|ies) found/);
+		await expect(page.getByText('or', { exact: true })).toHaveCount(0);
+		expect(await cards(page).count()).toBeGreaterThan(0);
+
+		// Searching again from the search page.
+		await field(page).click();
+		await field(page).fill('');
+		await field(page).pressSequentially('shawondossee', { delay: 30 });
+		await Promise.all([page.waitForURL(/[?&]s=shawondossee/), box(page).getByRole('button', { name: 'Search', exact: true }).click()]);
+		await expect(field(page)).toHaveValue('shawondossee');
+		await expect(pdfLines(page).first()).toBeVisible();
+		expect(view.jsErrors).toEqual([]);
+	});
+
 	test.describe('with scripts switched off', () => {
 		test.use({ javaScriptEnabled: false });
 
 		test('the box is a plain search field and still searches', async ({ page }) => {
 			await page.goto('/info-page/');
 			await page.locator('#text_search').fill('Talequah');
-			await Promise.all([page.waitForURL(/[?&]s=Talequah/), box(page).getByRole('button', { name: 'Search' }).click()]);
+			await Promise.all([page.waitForURL(/[?&]s=Talequah/), box(page).getByRole('button', { name: 'Search', exact: true }).click()]);
 			expect(await cards(page).count()).toBeGreaterThan(0);
 		});
 	});

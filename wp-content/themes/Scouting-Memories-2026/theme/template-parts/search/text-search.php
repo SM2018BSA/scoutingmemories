@@ -9,7 +9,9 @@
  *
  * Included by search-form.php and search-form2.php, which set $smem_label and
  * $smem_field (each form's own field shape). A form of its own, placed before
- * theirs: a form cannot sit inside another form.
+ * theirs: a form cannot sit inside another form. Also included by search.php
+ * (the search page), which sets $smem_text_search_separator to false: there is
+ * no second form there, so no "or" line.
  *
  * While a visitor types, the box suggests memories, each with its PDF's cover picture
  * (javascript/text-search.js, the Alpine part textSearch; the form's data attribute carries
@@ -36,8 +38,10 @@
 	<p id="text_search_help" class="<?php echo esc_attr( Scouting_Memories_2026_UI::HELP ); ?>"><?php esc_html_e( 'Type words to search the titles, the text inside the PDFs, and the indexing (state, council, lodge, camp).', 'scouting-memories-2026' ); ?></p>
 </form>
 
-<div class="my-6 flex w-full items-center gap-4 text-left">
-	<span class="h-px flex-1 bg-field-line" aria-hidden="true"></span>
-	<span class="text-grey"><?php esc_html_e( 'or', 'scouting-memories-2026' ); ?></span>
-	<span class="h-px flex-1 bg-field-line" aria-hidden="true"></span>
-</div>
+<?php if ( ! isset( $smem_text_search_separator ) || $smem_text_search_separator ) : ?>
+	<div class="my-6 flex w-full items-center gap-4 text-left">
+		<span class="h-px flex-1 bg-field-line" aria-hidden="true"></span>
+		<span class="text-grey"><?php esc_html_e( 'or', 'scouting-memories-2026' ); ?></span>
+		<span class="h-px flex-1 bg-field-line" aria-hidden="true"></span>
+	</div>
+<?php endif; ?>
