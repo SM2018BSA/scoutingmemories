@@ -233,19 +233,36 @@ class Scouting_PDF_Search {
             $by_words = count($b['found']) - count($a['found']);
             return $by_words ? $by_words : (($a['viewer'] - $b['viewer']) ? ($a['viewer'] - $b['viewer']) : ($a['page'] - $b['page']));
         });
-        $html = '<div class="container card border-top-0 mb-3" data-pdf-search-hit><div class="card-body py-2">';
+        $classes = self::line_classes();
+        $html = '<div class="' . esc_attr($classes['box']) . '" data-pdf-search-hit><div class="' . esc_attr($classes['body']) . '">';
         foreach (array_slice($hits, 0, self::PAGES_SHOWN) as $hit) {
             $url = get_permalink($post) . Scouting_PDF_Transcript::page_hash($hit['viewer'], $hit['page'])
                 . '&find=' . rawurlencode($hit['found'][0]);
-            $html .= '<p class="mb-1">Found in the document text: <a href="' . esc_url($url) . '">'
+            $html .= '<p class="' . esc_attr($classes['line']) . '">Found in the document text: <a class="' . esc_attr($classes['link']) . '" href="' . esc_url($url) . '">'
                 . esc_html(sprintf('page %d', $hit['page'])) . '</a> — '
                 . $this->snippet($hit['text'], $hit['found']) . '</p>';
         }
         $more = count($hits) - self::PAGES_SHOWN;
         if ($more > 0) {
-            $html .= '<p class="mb-1">' . esc_html(sprintf(_n('and %d more page', 'and %d more pages', $more, 'scouting-pdf-embedder'), $more)) . '</p>';
+            $html .= '<p class="' . esc_attr($classes['line']) . '">' . esc_html(sprintf(_n('and %d more page', 'and %d more pages', $more, 'scouting-pdf-embedder'), $more)) . '</p>';
         }
         return $html . '</div></div>';
+    }
+
+    /**
+     * The class names of a result line's parts. The plugin's own are Bootstrap's, for the
+     * site's Bootstrap theme; a theme built another way gives its own through the filter
+     * scouting_pdf_search_line_classes (keys: box, body, line, link).
+     */
+    private static function line_classes() {
+        $defaults = array(
+            'box'  => 'container card border-top-0 mb-3',
+            'body' => 'card-body py-2',
+            'line' => 'mb-1',
+            'link' => '',
+        );
+        $classes = apply_filters('scouting_pdf_search_line_classes', $defaults);
+        return is_array($classes) ? array_merge($defaults, array_map('strval', $classes)) : $defaults;
     }
 
     /**
