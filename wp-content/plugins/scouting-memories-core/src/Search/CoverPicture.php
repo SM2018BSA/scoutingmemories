@@ -22,11 +22,27 @@ final class CoverPicture {
 
 	private const SHORTCODE = 'pdf-embedder';
 	private const SIZE      = 'thumbnail';
-	private const CACHE     = 'sm_core_cover_picture';
+
+	/** The answer for a post is remembered under this name plus the post's ID, for a month. */
+	private const REMEMBERED = 'sm_core_cover_';
+
+	public function register(): void {
+		// A memory that is edited may show another PDF or photo: look again next time.
+		add_action( 'save_post', [ $this, 'forget' ] );
+		add_action( 'deleted_post', [ $this, 'forget' ] );
+	}
+
+	/**
+	 * @param int $post_id The post that changed.
+	 */
+	public function forget( $post_id ): void {
+		delete_transient( self::REMEMBERED . (int) $post_id );
+	}
 
 	public function url_for( int $post_id ): string {
-		$cache_key = $post_id . ':' . wp_cache_get_last_changed( 'posts' );
-		$url       = wp_cache_get( $cache_key, self::CACHE );
+		// Finding a PDF in the Media Library takes a tenth of a second on a slow server, and a
+		// list of suggestions asks for a dozen at once: each answer is kept (Transients API).
+		$url = get_transient( self::REMEMBERED . $post_id );
 		if ( is_string( $url ) ) {
 			return $url;
 		}
@@ -34,7 +50,7 @@ final class CoverPicture {
 		$pdf = $this->first_pdf_of( $post_id );
 		$url = '' !== $pdf ? $this->preview_of( $this->attachment_for( $pdf ) ) : $this->first_photo_of( $post_id );
 
-		wp_cache_set( $cache_key, $url, self::CACHE, HOUR_IN_SECONDS );
+		set_transient( self::REMEMBERED . $post_id, $url, MONTH_IN_SECONDS );
 		return $url;
 	}
 

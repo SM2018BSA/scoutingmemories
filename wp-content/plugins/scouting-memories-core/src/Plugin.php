@@ -96,6 +96,8 @@ final class Plugin {
 		$pdf_words->register();
 		( new Search\TextSearch( new Search\IndexingMatcher( $state_names ), $pdf_text, new Search\PdfTextMatcher( $pdf_text, $pdf_words ), new Search\PdfTextHits( $pdf_text ) ) )->register();
 		// Suggestions while typing in that box, each with its PDF's cover picture.
-		( new Search\Suggestions( new Search\CoverPicture(), new Search\IndexingLine( $state_names ) ) )->register();
+		$covers = new Search\CoverPicture();
+		$covers->register();
+		( new Search\Suggestions( $covers, new Search\IndexingLine( $state_names ) ) )->register();
 	}
 }
