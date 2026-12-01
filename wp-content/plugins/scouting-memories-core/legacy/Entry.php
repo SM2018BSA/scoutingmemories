@@ -159,6 +159,10 @@ class Entry {
 		global $wpdb;
 
 		if ( $key_field_id ) {
+			// A post without a lodge (or camp, or council) asks with an empty key: it names nothing.
+			if ( '' === $field_key ) {
+				return null;
+			}
 			if ( ! isset( self::$ids_by_key[ $key_field_id ] ) || ! array_key_exists( $field_key, self::$ids_by_key[ $key_field_id ] ) ) {
 				self::$ids_by_key[ $key_field_id ][ $field_key ] = $wpdb->get_var( $wpdb->prepare( "SELECT item_id FROM $wpdb->prefix" . "frm_item_metas WHERE field_id = %d AND meta_value LIKE %s ORDER BY id LIMIT 1", $key_field_id, $field_key ) );
 				if ( $wpdb->last_error !== '' ) {
