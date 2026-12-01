@@ -21,7 +21,7 @@ $smem_text_search_separator = false;
 $smem_searched              = '' !== trim( get_search_query( false ) );
 ?>
 
-	<div id="primary" class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::CONTAINER, 'mt-12 h-full' ) ); ?>">
+	<div id="primary" class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::CONTAINER, 'mt-12 mb-12 h-full' ) ); ?>">
 		<main id="main" class="m-0 w-full p-0">
 
 			<header class="mb-4 text-left">
@@ -61,7 +61,8 @@ $smem_searched              = '' !== trim( get_search_query( false ) );
 
 			endwhile;
 
-			the_posts_navigation();
+			// The numbered page boxes of the category pages (inc/pagination.php).
+			scouting_memories_2026_pagination();
 
 		else :
 			?>

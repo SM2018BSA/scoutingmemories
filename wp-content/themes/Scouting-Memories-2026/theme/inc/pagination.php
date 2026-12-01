@@ -37,7 +37,9 @@ if ( ! function_exists( 'scouting_memories_2026_pagination' ) ) :
 
 		$pages = paginate_links(
 			array(
-				'base'         => str_replace( 999999999, '%#%', esc_url( get_pagenum_link( 999999999 ) ) ),
+				// The plain address (not escaped): paginate_links() escapes each link itself, and an
+				// address escaped here ended every link with a stray "#038;..." when it held two filters.
+				'base'         => str_replace( 999999999, '%#%', get_pagenum_link( 999999999, false ) ),
 				'format'       => $format,
 				'current'      => max( 1, get_query_var( 'paged' ) ),
 				'total'        => $the_query->max_num_pages,
