@@ -30,7 +30,8 @@ get_header();
 
 			endwhile;
 
-			the_posts_navigation();
+			// The theme's one set of page links (inc/pagination.php).
+			scouting_memories_2026_pagination();
 
 		else :
 

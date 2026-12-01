@@ -7,6 +7,7 @@ const { BasePage } = require('./pages/BasePage.cjs');
 const LISTS = [
 	{ name: 'the search page', path: '/?s=camp', keeps: { s: 'camp' } },
 	{ name: 'a category page', path: '/category/history/', keeps: {} },
+	{ name: 'a month of memories', path: '/2020/03/', keeps: {} },
 	{ name: 'a category page with two filters', path: '/category/history/?state=OH&council=', keeps: { state: 'OH' } },
 ];
 
