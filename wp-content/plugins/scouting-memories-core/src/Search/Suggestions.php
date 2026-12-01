@@ -43,9 +43,9 @@ final class Suggestions {
 	public function search_like_the_results_page( $query_args, $request ) {
 		if ( $request->get_param( self::REQUEST_MARK ) ) {
 			$query_args[ TextSearch::QUERY_MARK ] = true;
-			// The "Also search the indexing" tick box.
-			if ( $request->get_param( TextSearch::INDEXING_VAR ) ) {
-				$query_args[ TextSearch::INDEXING_VAR ] = true;
+			// The "Also search the indexing" tick box, when it is unticked.
+			if ( TextSearch::WITHOUT_INDEXING === (string) $request->get_param( TextSearch::INDEXING_VAR ) ) {
+				$query_args[ TextSearch::INDEXING_VAR ] = TextSearch::WITHOUT_INDEXING;
 			}
 		}
 		return $query_args;

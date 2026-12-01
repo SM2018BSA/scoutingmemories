@@ -1,13 +1,13 @@
 // The text search box above the search forms: it is there at every screen size, it suggests
 // memories while a visitor types (each with a small picture), and it finds posts through their
-// titles and the text inside their PDFs, and through their indexing when the tick box under the
-// field is ticked. Read-only.
+// titles, the text inside their PDFs and their indexing. The tick box above the field starts
+// ticked; unticked, the indexing is left out. Read-only.
 //
 // The words below are from the site's real data (the OCR'd PDF text is copied in, see the
 // guide "Text search"):
 //   shawondossee     only inside PDF text (no title, no indexing)
 //   Talequah         only in the indexing (a Ten Mile River camp), in no title or PDF:
-//                    found only with "Also search the indexing" ticked
+//                    not found once "Also search the indexing" is unticked
 //   Wabaningo Story  a post's title
 //   Camp Ed Murphy   a memory whose PDF has a cover picture
 //   brooklyn         memories that are pictures (patches)
@@ -36,10 +36,11 @@ const pdfLines = (page) => page.locator('[data-pdf-search-hit]');
 const indexingBox = (page) => box(page).getByRole('checkbox', { name: /Also search the indexing/ });
 
 /** Opens the Info Page and types the words into the box, as a visitor would. */
-async function type(page, words, { indexing = false } = {}) {
+async function type(page, words, { indexing = true } = {}) {
 	const view = new BasePage(page);
 	await view.open('/info-page/');
-	if (indexing) await indexingBox(page).check();
+	// The box starts ticked.
+	if (!indexing) await indexingBox(page).uncheck();
 	await field(page).click();
 	await field(page).pressSequentially(words, { delay: 30 });
 	return view;
@@ -70,7 +71,7 @@ for (const place of PLACES) {
 			await expect.soft(box(page).locator('svg').first(), `${at}: icon`).toBeVisible();
 			await expect.soft(box(page).getByRole('button', { name: 'Search', exact: true }), at).toBeVisible();
 			await expect.soft(indexingBox(page), `${at}: tick box`).toBeVisible();
-			await expect.soft(indexingBox(page), `${at}: tick box starts unticked`).not.toBeChecked();
+			await expect.soft(indexingBox(page), `${at}: tick box starts ticked`).toBeChecked();
 			await expect.soft(page.getByText('or', { exact: true }), `${at}: separator`).toBeVisible();
 			await expect.soft(oldForm.getByText('Select the following optional fields to search memories.'), at).toBeVisible();
 
@@ -173,22 +174,23 @@ test.describe('suggestions while typing', () => {
 		await expect(seeAll).toBeInViewport({ ratio: 1 });
 	});
 
-	test('the tick box adds the indexing to the suggestions', async ({ page }) => {
+	test('unticking the box takes the indexing out of the suggestions', async ({ page }) => {
 		await type(page, 'Talequah');
 
-		// Not ticked: the word is in no title and no PDF, so only the typed words are offered.
+		// Ticked, as it starts: the memories indexed to that camp are suggested.
 		await expect(rows(page).first()).toContainText('Search for “Talequah”');
-		await expect(rows(page)).toHaveCount(1);
+		await expect(rows(page).nth(1)).toBeVisible();
+		await expect(rows(page).nth(1)).toContainText(/Talequah/i);
 
-		// Ticked: the memories indexed to that camp are suggested, without typing again.
+		// Unticked: the word is in no title and no PDF, so only the typed words are offered.
+		await indexingBox(page).uncheck();
+		await expect(rows(page)).toHaveCount(1);
+		await expect(field(page)).toHaveValue('Talequah');
+
+		// Ticked again: they are back, without typing again.
 		await indexingBox(page).check();
 		await expect(rows(page).nth(1)).toBeVisible();
 		await expect(rows(page).nth(1)).toContainText(/Talequah/i);
-		await expect(field(page)).toHaveValue('Talequah');
-
-		// Unticked again: they go.
-		await indexingBox(page).uncheck();
-		await expect(rows(page)).toHaveCount(1);
 	});
 
 	test('the button under the list opens the search page with the words in its box', async ({ page }) => {
@@ -243,16 +245,25 @@ test('a word that is only inside a PDF finds the post and names the pages', asyn
 });
 
 test('without the tick, the indexing is not searched', async ({ page }) => {
-	await search(page, 'Talequah');
+	await search(page, 'Talequah', { indexing: false });
 
-	await expect(page).not.toHaveURL(/sm_indexing/);
+	await expect(page).toHaveURL(/[?&]sm_indexing=0/);
+	await expect(page).not.toHaveURL(/sm_indexing=1/);
+	// The search page remembers that the box was unticked.
 	await expect(indexingBox(page)).not.toBeChecked();
 	await expect(cards(page)).toHaveCount(0);
 	await expect(page.locator('main')).toContainText('Nothing Found');
 });
 
+test('a search address that says nothing about the tick box searches the indexing', async ({ page }) => {
+	await new BasePage(page).open('/?s=Talequah');
+
+	await expect(indexingBox(page)).toBeChecked();
+	expect(await cards(page).count()).toBeGreaterThan(0);
+});
+
 test('with the tick, a camp name finds the posts indexed to that camp', async ({ page }) => {
-	await search(page, 'Talequah', { indexing: true });
+	await search(page, 'Talequah');
 
 	await expect(page).toHaveURL(/[?&]sm_indexing=1/);
 	// The search page keeps the tick, and so does the link to the next ten.
@@ -265,7 +276,7 @@ test('with the tick, a camp name finds the posts indexed to that camp', async ({
 });
 
 test('with the tick, a state name finds the posts indexed to that state', async ({ page }) => {
-	await search(page, 'Alabama', { indexing: true });
+	await search(page, 'Alabama');
 
 	expect(await cards(page).count()).toBeGreaterThan(0);
 	await expect(page.locator('main')).toContainText('State: AL');

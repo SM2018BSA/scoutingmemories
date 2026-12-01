@@ -11,9 +11,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * One job: widen WordPress's own search (the main query of a `?s=` request, and the
  * suggestions' query, which carries QUERY_MARK). WordPress looks at titles and content. Here
  * the posts whose PDFs hold the words (the text the OCR tool read, kept with each post) are
- * added to its list, and, when the visitor ticked "Also search the indexing" (the query
- * variable INDEXING_VAR), the posts whose indexing (state, council, lodge, camp) holds the
- * words. Paging, counts and the results template stay WordPress's own.
+ * added to its list, and so are the posts whose indexing (state, council, lodge, camp) holds
+ * the words, unless the visitor unticked "Also search the indexing" (the query variable
+ * INDEXING_VAR is then 0). Paging, counts and the results template stay WordPress's own.
  *
  * The words are the ones WordPress itself cuts the search into (its `search_terms`: common
  * words dropped, a "quoted phrase" kept whole), so every part of the search reads the typed
@@ -35,8 +35,11 @@ final class TextSearch {
 	/** A query carrying this mark is widened like the main search (the suggestions use it). */
 	public const QUERY_MARK = 'sm_text_search';
 
-	/** The query variable (and the tick box's name) that adds the indexing to the search. */
+	/** The query variable (and the tick box's name): 0 leaves the indexing out of the search. */
 	public const INDEXING_VAR = 'sm_indexing';
+
+	/** What the variable holds when the tick box is unticked. */
+	public const WITHOUT_INDEXING = '0';
 
 	private IndexingMatcher $indexing;
 	private PdfText $pdf_text;
@@ -86,7 +89,9 @@ final class TextSearch {
 			return;
 		}
 
-		$found = $this->find( $search, $type ? $type : 'any', (bool) $query->get( self::INDEXING_VAR ) );
+		// The tick box starts ticked: the indexing is searched unless the variable says 0.
+		$with_indexing = self::WITHOUT_INDEXING !== (string) $query->get( self::INDEXING_VAR );
+		$found         = $this->find( $search, $type ? $type : 'any', $with_indexing );
 		if ( ! $found['indexing'] && ! $found['pdf'] ) {
 			return; // nothing more than WordPress finds by itself: the search stays as it was
 		}

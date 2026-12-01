@@ -86,9 +86,8 @@ async function suggest(address, words, withIndexing) {
 	url.searchParams.set('subtype', 'post');
 	url.searchParams.set('per_page', String(SUGGESTIONS));
 	url.searchParams.set('sm_suggest', '1');
-	if (withIndexing) {
-		url.searchParams.set('sm_indexing', '1');
-	}
+	// The indexing is searched unless the address says 0.
+	url.searchParams.set('sm_indexing', withIndexing ? '1' : '0');
 	url.searchParams.set('_fields', 'id,title,url,sm_cover,sm_line');
 
 	const response = await fetch(url, {
@@ -118,7 +117,9 @@ function makeBox(form, field) {
 	const fieldLook = field.className;
 	const placeholder = field.getAttribute('placeholder') || '';
 	// The "Also search the indexing" tick box.
-	const indexing = form.querySelector('input[name="sm_indexing"]');
+	const indexing = form.querySelector(
+		'input[type="checkbox"][name="sm_indexing"]'
+	);
 	let turn = 0;
 	// The words in the box as the visitor last typed them.
 	let typed = '';
@@ -154,7 +155,7 @@ function makeBox(form, field) {
 		shouldLoad: (words) => words.trim().length >= MIN_LETTERS,
 		load(words, done) {
 			const mine = ++turn;
-			suggest(address, words.trim(), !!(indexing && indexing.checked))
+			suggest(address, words.trim(), !indexing || indexing.checked)
 				.then((found) => {
 					if (mine !== turn) {
 						done();
@@ -238,6 +239,19 @@ function makeBox(form, field) {
 
 	// The tick box changes what is searched: the suggestions for the typed words are asked for again.
 	if (indexing) {
+		// The hidden field says "unticked" for the box (a browser sends nothing for an unticked box).
+		// While the box is ticked it is switched off, so the address carries the choice once, not twice.
+		const unticked = form.querySelector(
+			'input[type="hidden"][name="sm_indexing"]'
+		);
+		const sayOnce = () => {
+			if (unticked) {
+				unticked.disabled = indexing.checked;
+			}
+		};
+		sayOnce();
+		indexing.addEventListener('change', sayOnce);
+
 		indexing.addEventListener('change', () => {
 			box.clearOptions();
 			if (typed.trim().length >= MIN_LETTERS) {
