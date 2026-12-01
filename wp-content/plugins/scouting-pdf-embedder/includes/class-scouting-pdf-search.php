@@ -100,9 +100,7 @@ class Scouting_PDF_Search {
     }
 
     public function widen_search($query) {
-        // The main search, or another search that asks for it with the query mark
-        // 'scouting_pdf_search' (suggestions while typing, for one)
-        if (is_admin() || !$query->is_search() || !($query->is_main_query() || $query->get('scouting_pdf_search'))) {
+        if (is_admin() || !$query->is_main_query() || !$query->is_search()) {
             return;
         }
         $search = (string) $query->get('s');
