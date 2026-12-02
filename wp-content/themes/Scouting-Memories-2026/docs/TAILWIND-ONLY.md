@@ -59,29 +59,41 @@ of that. He checks the page source. Anything that is not a Tailwind utility clas
 
 ## The PDF viewer
 
-- The viewer on a memory is printed by the Scouting PDF Embedder plugin, which belongs to the
-  live (Bootstrap) site too: it prints `card`, `btn btn-sm btn-outline-secondary`, `d-flex`,
-  `<i class="bi bi-...">` and so on. That plugin is not edited for this theme.
-- The core plugin swaps them as the content is handed out (`the_content`, after the viewer is
-  built): `scouting-memories-core/src/Pdf/ViewerMarkup.php` finds each part by the marks the
-  viewer's own script uses (`data-pdf-viewer`, `data-pdf-role`, `data-pdf-control`),
-  `ViewerClasses.php` holds the Tailwind class list of each part (Bootstrap 5.3's values), and
-  `ViewerIcons.php` draws the eight Bootstrap Icons as inline SVGs.
-- What the viewer's script writes later (the turning circle, "Unable to display this document")
-  is dressed from its parent with arbitrary variants (`[&>[aria-hidden]]:...`).
-- The button that is switched on is styled with `aria-pressed:`; Bootstrap's tooltips are the
-  browser's own `title` hints.
+- The viewer on a memory is the Scouting PDF Embedder plugin (2.8 and later), which is coded on
+  the `pdf-ocr` branch and belongs to the live (Bootstrap) site too. It is built from
+  Bootstrap's classes (`card`, `btn btn-outline-secondary`, `row`, `nav-tabs`, `modal`,
+  `toast`, form controls, `d-flex` and the other helpers) and Bootstrap Icons
+  (`<i class="bi bi-...">`). Its look is never edited in the plugin for this theme.
+- The plugin has three filters for a theme without Bootstrap, and the core plugin answers them
+  (`scouting-memories-core/src/Pdf/`):
+  - `scouting_pdf_viewer_html` and `scouting_pdf_text_html`: `ViewerMarkup.php` swaps the class
+    names of everything the plugin prints (one viewer; the "Text of this document" section and
+    each page of text it fetches later).
+  - `scouting_pdf_viewer_config`: `ViewerScript.php` hands the same swap table and the pictures
+    to the viewer's script, which uses them for every part it builds in the browser (the page
+    list, the Cite and Text windows, the short messages, the loading and error notes).
+- `ViewerClasses.php` holds the one swap table, Bootstrap name => Tailwind classes (Bootstrap
+  5.3's values). A key with several names (`btn btn-primary px-3 py-2`) is swapped as one when
+  all of them are on the part. Names the script switches on and off over other classes end with
+  `!`, as Bootstrap's helpers were `!important`. A helper whose name is the same in Tailwind
+  (`gap-2`, `mb-0`) is listed too, because Tailwind only builds classes it can read there.
+- `ViewerIcons.php` draws the twenty Bootstrap Icons the viewer uses as inline SVGs.
+- A button that is switched on is styled with `aria-pressed:`, the open tab of the page list
+  with `aria-selected:`; Bootstrap's tooltips are the browser's own `title` hints; the Cite and
+  Text windows open without Bootstrap's script (the plugin's own fallback).
+- Plain parts with no class (a paragraph, a link, a list of details) get what Bootstrap gave
+  them from the viewer's box, written so a class on the part itself wins
+  (`[:where(&)_p]:mb-4`).
 - The viewer's own stylesheet (`scouting-pdf-viewer.css`) is not loaded on this theme:
-  `ViewerStylesheet.php` takes it off WordPress's list right after the plugin registers it.
-  Every rule in it is a class in `ViewerClasses.php`: the column of pages, each page's sheet and
-  its "Page 7" label (`[&>[data-pdf-page]]:...`, `...:before:...`), the canvas (`[&_canvas]:...`),
-  dragging (`[&.is-panning]:...`), full screen (`[&:fullscreen]:...` on the viewer,
-  `group-[:fullscreen]/pdf:...` on its parts), the script's own full screen for iPhones
-  (`[&.is-expanded]:...`, and `[&.scouting-pdf-lock]:overflow-hidden!` on `<body>`), the state
-  (`group-data-[pdf-state=loading]/pdf:...`), and phones (`max-[641px]:...`, the stylesheet's
-  640px step). The viewer is the group named `pdf`.
-- If the viewer plugin gains a part or a rule, give it its classes here; nothing falls back to
-  the plugin's stylesheet.
+  `ViewerStylesheet.php` takes it off WordPress's list right after the plugin registers it. Its
+  rules are classes on the viewer's box and body (`MARKED` in `ViewerClasses.php`): never taller
+  than the screen, room for the loading note, the Adjust bar's filter on the pages
+  (`[&_canvas]:[filter:var(--pdf-page-filter,none)]`), and edge to edge on phones (`max-md:...`).
+  The viewer is the group named `pdf`.
+- If the viewer plugin gains a part, a class name or a picture, add it to the swap table or the
+  drawings; nothing falls back to Bootstrap or to the plugin's stylesheet. How to prove the look:
+  measure every part on a Bootstrap site and on this theme (computed styles and boxes, in each
+  state: page list, Adjust bar, Cite window, a message, phone width) and compare.
 - Guarded by `tests/e2e/pdf-viewer.spec.cjs`.
 
 ## Scripts

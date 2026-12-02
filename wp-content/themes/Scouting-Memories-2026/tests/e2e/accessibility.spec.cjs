@@ -16,6 +16,8 @@ const admin = ROLES.find((r) => r.key === 'admin');
  * left out (it is not the theme's), and findings on the known-issues list go to `notes`.
  */
 async function findings(page, notes) {
+	// A colour that is still fading in (a button that was just switched on) is not its colour yet.
+	await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => {}))));
 	const results = await new AxeBuilder({ page })
 		.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
 		.exclude('iframe')

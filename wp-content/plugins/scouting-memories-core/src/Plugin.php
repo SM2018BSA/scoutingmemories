@@ -33,9 +33,11 @@ final class Plugin {
 		if ( ! defined( 'SM_THEME_DELEGATES_TO_CORE' ) || ! SM_THEME_DELEGATES_TO_CORE ) {
 			return; // the active theme carries its own copies of the domain code
 		}
-		// The Tailwind theme has no Bootstrap: the PDF viewer's box, buttons and pictures get
-		// Tailwind classes and SVGs (the viewer plugin itself is not changed).
-		( new Pdf\ViewerMarkup( new Pdf\ViewerIcons() ) )->register();
+		// The Tailwind theme has no Bootstrap: every part of the PDF viewer gets Tailwind classes
+		// and SVG pictures, the parts printed with the page and the parts its script builds.
+		$viewer_icons = new Pdf\ViewerIcons();
+		( new Pdf\ViewerMarkup( $viewer_icons ) )->register();
+		( new Pdf\ViewerScript( $viewer_icons ) )->register();
 		// ...and the viewer's own stylesheet is left out: its rules are Tailwind classes too.
 		( new Pdf\ViewerStylesheet() )->register();
 		if ( ! self::formidable_present() ) {
@@ -103,6 +105,8 @@ final class Plugin {
 		$pdf_words = new Search\PdfWordIndex( $pdf_text );
 		$pdf_words->register();
 		$indexing_line = new Search\IndexingLine( $state_names );
+		// The viewer plugin's own search of the PDF text stands down: this one searches it.
+		add_filter( 'scouting_pdf_search_enabled', '__return_false' );
 		( new Search\TextSearch( new Search\IndexingMatcher( $state_names ), $pdf_text, new Search\PdfTextMatcher( $pdf_text, $pdf_words ), new Search\PdfTextHits( $pdf_text ), new Search\PickedIndexing( $indexing_line ) ) )->register();
 		// Suggestions while typing in that box, each with its PDF's cover picture.
 		$covers = new Search\CoverPicture();
