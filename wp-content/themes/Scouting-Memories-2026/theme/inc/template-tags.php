@@ -173,28 +173,68 @@ if ( ! function_exists( 'scouting_memories_2026_post_box' ) ) :
 	}
 endif;
 
+if ( ! function_exists( 'scouting_memories_2026_said_names' ) ) :
+	/**
+	 * The names in what the core plugin's Post class says about a memory. It
+	 * says one name as plain text and several names as a list (ul / li); either
+	 * way this gives the names alone, without "none" and without empty ones.
+	 *
+	 * @param mixed $said What a say_*() method of the Post class returned.
+	 * @return string[]
+	 */
+	function scouting_memories_2026_said_names( $said ) {
+		if ( ! is_string( $said ) || '' === trim( $said ) ) {
+			return array();
+		}
+
+		$names = array( $said );
+		if ( false !== stripos( $said, '<li' ) ) {
+			preg_match_all( '#<li[^>]*>(.*?)</li>#is', $said, $found );
+			$names = $found[1];
+		}
+
+		$names = array_map(
+			static function ( $name ) {
+				return trim( wp_strip_all_tags( $name ) );
+			},
+			$names
+		);
+
+		return array_values(
+			array_filter(
+				$names,
+				static function ( $name ) {
+					return '' !== $name && 'none' !== strtolower( $name );
+				}
+			)
+		);
+	}
+endif;
+
 if ( ! function_exists( 'scouting_memories_2026_entry_terms' ) ) :
 	/**
-	 * The State / Council / Lodge / Camps pieces on result cards, read through
-	 * the core plugin's Post class exactly like the old theme's entry footer
-	 * did: plain small text buttons, no background and no line.
+	 * The State / Council / Lodge / Camps line on result cards, read through
+	 * the core plugin's Post class: small text that starts at the left under
+	 * "Posted on", each label in bold with its names after it on the same line
+	 * (several names with commas between them). A label with no name is left out.
 	 */
 	function scouting_memories_2026_entry_terms() {
-		$piece = esc_attr( scouting_memories_2026_text_button_classes( true ) );
+		$piece = esc_attr( 'inline-block max-w-full border border-transparent px-2 py-1 text-left align-top text-sm leading-normal font-normal text-ink break-words [&_a]:text-blue [&_a]:underline [&_a:hover]:text-blue-link-hover' );
 
 		if ( 'post' === get_post_type() && class_exists( 'Post' ) ) {
 			$the_post = new Post( get_the_ID() );
 
-			$chips = array(
-				'State'   => array( $the_post->state_val, $the_post->say_states() ),
-				'Council' => array( $the_post->council, $the_post->say_councils() ),
-				'Lodge'   => array( $the_post->lodge, $the_post->say_lodges() ),
-				'Camps'   => array( $the_post->camp, $the_post->say_camps() ),
+			$terms = array(
+				'State'   => $the_post->say_states(),
+				'Council' => $the_post->say_councils(),
+				'Lodge'   => $the_post->say_lodges(),
+				'Camps'   => $the_post->say_camps(),
 			);
 
-			foreach ( $chips as $label => $chip ) {
-				if ( is_countable( $chip[0] ) ) {
-					echo '<div class="' . $piece . '">' . esc_html( $label ) . ': ' . $chip[1] . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			foreach ( $terms as $label => $said ) {
+				$names = scouting_memories_2026_said_names( $said );
+				if ( $names ) {
+					echo '<div class="' . $piece . '"><span class="font-bold">' . esc_html( $label ) . ':</span> ' . esc_html( implode( ', ', $names ) ) . '</div> '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $piece is escaped above.
 				}
 			}
 		}
