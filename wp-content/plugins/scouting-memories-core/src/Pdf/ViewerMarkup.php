@@ -30,6 +30,18 @@ final class ViewerMarkup {
 		// After the viewer plugin has made its viewers: from blocks (while WordPress renders
 		// blocks, 9), from shortcodes (11) and from bare links to a PDF (99).
 		add_filter( 'the_content', [ $this, 'in_content' ], 100 );
+		// The page's <body>: the class that answers the viewer's own full screen.
+		add_filter( 'body_class', [ $this, 'on_body' ] );
+	}
+
+	/**
+	 * @param string[] $classes The classes of <body>.
+	 * @return string[]
+	 */
+	public function on_body( $classes ) {
+		$classes   = is_array( $classes ) ? $classes : [];
+		$classes[] = ViewerClasses::BODY;
+		return $classes;
 	}
 
 	/**

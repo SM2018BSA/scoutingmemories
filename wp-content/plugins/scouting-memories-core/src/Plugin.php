@@ -36,6 +36,8 @@ final class Plugin {
 		// The Tailwind theme has no Bootstrap: the PDF viewer's box, buttons and pictures get
 		// Tailwind classes and SVGs (the viewer plugin itself is not changed).
 		( new Pdf\ViewerMarkup( new Pdf\ViewerIcons() ) )->register();
+		// ...and the viewer's own stylesheet is left out: its rules are Tailwind classes too.
+		( new Pdf\ViewerStylesheet() )->register();
 		if ( ! self::formidable_present() ) {
 			add_action( 'admin_notices', [ self::class, 'formidable_notice' ] );
 			return;

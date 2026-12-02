@@ -71,6 +71,74 @@ test('the bar of buttons looks like the old site', async ({ page }) => {
 	await expect(fitWidth.getByText('Fit width')).toBeVisible();
 });
 
+test('the viewer loads no stylesheet of its own, and its layout holds', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await new BasePage(page).open(MEMORY);
+	const viewer = page.locator('[data-pdf-viewer]').first();
+	const reading = viewer.locator('[data-pdf-role="viewport"]');
+	const sheet = viewer.locator('[data-pdf-page]').first();
+	await viewer.scrollIntoViewIfNeeded();
+
+	// The plugin's scouting-pdf-viewer.css is left out: the theme's one stylesheet does it all.
+	await expect(page.locator('link[href*="scouting-pdf-viewer"]')).toHaveCount(0);
+
+	// The reading area: room around the pages, no taller than most of the screen, an open hand.
+	await expect(viewer).toHaveAttribute('data-pdf-state', 'ready', { timeout: 120_000 });
+	expect(await style(reading, 'paddingTop')).toBe('24px');
+	expect(await style(reading, 'maxHeight')).toBe(`${Math.round(900 * 0.85)}px`);
+	expect(await style(reading, 'cursor')).toBe('grab');
+
+	// Each page is a white sheet with a shadow, and its picture fills it.
+	expect(await style(sheet, 'position')).toBe('relative');
+	expect(await style(sheet, 'backgroundColor')).toBe(WHITE);
+	expect(await style(sheet, 'boxShadow')).toContain('24px -8px');
+	const [sheetBox, pictureBox] = [await sheet.boundingBox(), await sheet.locator('canvas').boundingBox()];
+	expect(Math.abs(sheetBox.width - pictureBox.width)).toBeLessThan(1);
+	expect(Math.abs(sheetBox.height - pictureBox.height)).toBeLessThan(1);
+
+	// While a page is dragged: a closed hand.
+	await reading.evaluate((el) => el.classList.add('is-panning'));
+	expect(await style(reading, 'cursor')).toBe('grabbing');
+	await reading.evaluate((el) => el.classList.remove('is-panning'));
+
+	// Full screen through the button: the viewer is the whole screen and the reading area fills it.
+	await viewer.locator('[data-pdf-control="fullscreen"]').click();
+	await expect.poll(async () => Math.round((await viewer.boundingBox()).width)).toBe(1280);
+	expect(Math.round((await viewer.boundingBox()).height)).toBe(900);
+	expect(await style(viewer, 'borderTopWidth')).toBe('0px');
+	expect(await style(reading, 'maxHeight')).toBe('none');
+	const bar = await viewer.locator('[data-pdf-role="toolbar"]').boundingBox();
+	expect(Math.round(bar.height + (await reading.boundingBox()).height)).toBe(900);
+});
+
+test('on a phone the viewer runs from edge to edge', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await new BasePage(page).open(MEMORY);
+	const viewer = page.locator('[data-pdf-viewer]').first();
+	const reading = viewer.locator('[data-pdf-role="viewport"]');
+
+	const box = await viewer.boundingBox();
+	expect(Math.round(box.x)).toBe(0);
+	expect(Math.round(box.width)).toBe(await page.evaluate(() => window.innerWidth));
+	expect(await style(viewer, 'borderLeftWidth')).toBe('0px');
+	expect(await style(viewer.locator('[data-pdf-role="toolbar"]'), 'justifyContent')).toBe('center');
+	await expect(viewer.locator('[data-pdf-control="zoom-level"]')).toBeHidden();
+	expect(await style(reading, 'paddingTop')).toBe('8px');
+	expect(await style(viewer.locator('[data-pdf-control="page-input"]'), 'fontSize')).toBe('16px');
+
+	// The viewer's own full screen (iPhone Safari has none for a part of a page): pinned over the
+	// page, and the page behind it does not scroll.
+	await page.evaluate(() => {
+		document.querySelector('[data-pdf-viewer]').classList.add('is-expanded');
+		document.body.classList.add('scouting-pdf-lock');
+	});
+	expect(await style(viewer, 'position')).toBe('fixed');
+	expect(await style(viewer, 'zIndex')).toBe('100000');
+	expect(Math.round((await viewer.boundingBox()).height)).toBe(800);
+	expect(await style(reading, 'maxHeight')).toBe('none');
+	expect(await style(page.locator('body'), 'overflowY')).toBe('hidden');
+});
+
 test('the document shows and the buttons work', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await new BasePage(page).open(MEMORY);

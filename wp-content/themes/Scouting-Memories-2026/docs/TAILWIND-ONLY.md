@@ -71,8 +71,17 @@ of that. He checks the page source. Anything that is not a Tailwind utility clas
   is dressed from its parent with arbitrary variants (`[&>[aria-hidden]]:...`).
 - The button that is switched on is styled with `aria-pressed:`; Bootstrap's tooltips are the
   browser's own `title` hints.
-- The viewer's own stylesheet (`scouting-pdf-viewer.css`: the page column, full screen, phones)
-  still loads with the viewer. It is the plugin's, not the theme's.
+- The viewer's own stylesheet (`scouting-pdf-viewer.css`) is not loaded on this theme:
+  `ViewerStylesheet.php` takes it off WordPress's list right after the plugin registers it.
+  Every rule in it is a class in `ViewerClasses.php`: the column of pages, each page's sheet and
+  its "Page 7" label (`[&>[data-pdf-page]]:...`, `...:before:...`), the canvas (`[&_canvas]:...`),
+  dragging (`[&.is-panning]:...`), full screen (`[&:fullscreen]:...` on the viewer,
+  `group-[:fullscreen]/pdf:...` on its parts), the script's own full screen for iPhones
+  (`[&.is-expanded]:...`, and `[&.scouting-pdf-lock]:overflow-hidden!` on `<body>`), the state
+  (`group-data-[pdf-state=loading]/pdf:...`), and phones (`max-[641px]:...`, the stylesheet's
+  640px step). The viewer is the group named `pdf`.
+- If the viewer plugin gains a part or a rule, give it its classes here; nothing falls back to
+  the plugin's stylesheet.
 - Guarded by `tests/e2e/pdf-viewer.spec.cjs`.
 
 ## Scripts
