@@ -128,6 +128,78 @@ test.describe('Text of this document', () => {
         expect(problems).toEqual([]);
     });
 
+    test('the text turns with the page being read in the viewer, while it is open', async ({ page }) => {
+        const fetched = pageRequests(page);
+        const viewer = await ready(page);
+        const heading = section(page).getByRole('heading', { level: 3 });
+        await readText(page).click();
+        await expect(heading).toHaveText('Page 1');
+        await viewer.locator('[data-pdf-control="next"]').click();
+        await expect(heading).toHaveText('Page 2');
+        await viewer.evaluate((el) => el.scoutingPdf.goToPage(4));
+        await expect(heading).toHaveText('Page 4');
+        expect(fetched).toEqual(['2', '4']);
+        // Put away, the text asks for nothing; opened again, it shows the page being read
+        await readText(page).click();
+        await viewer.evaluate((el) => el.scoutingPdf.goToPage(1));
+        await expect.poll(() => viewer.evaluate((el) => el.scoutingPdf.currentPage())).toBe(1);
+        await page.waitForTimeout(600);
+        expect(fetched).toEqual(['2', '4']);
+        await readText(page).click();
+        await expect(heading).toHaveText('Page 1');
+        expect(problems).toEqual([]);
+    });
+
+    test('Read aloud has the browser read the page of text shown, and stops when asked or when the page turns', async ({ page }) => {
+        // A stand-in voice that keeps what it is told to say
+        await page.addInitScript(() => {
+            const said = [];
+            let cancelled = 0;
+            window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+            Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: (u) => said.push(u), cancel: () => { cancelled++; } } });
+            window.smVoice = { said: () => said.map((u) => u.text), cancelled: () => cancelled, finish: () => { const last = said[said.length - 1]; if (last && last.onend) last.onend(); } };
+        });
+        await ready(page);
+        await readText(page).click();
+        const area = section(page).locator('[data-pdf-text-area]');
+        const aloud = area.locator('[data-pdf-text-speak]');
+        await expect(aloud).toBeVisible();
+        await expect(aloud).toHaveText('Read aloud');
+
+        await aloud.click();
+        await expect(aloud).toHaveText('Stop reading');
+        await expect(aloud).toHaveAttribute('aria-pressed', 'true');
+        const shown = (await area.locator('[data-pdf-text-body]').innerText()).replace(/\s+/g, ' ').trim();
+        const said = (await page.evaluate(() => window.smVoice.said())).join(' ');
+        expect(said.replace(/\s+/g, ' ').trim()).toBe(shown.replace(/- (?=[a-z])/g, ''));
+        expect((await page.evaluate(() => window.smVoice.said())).every((piece) => piece.length <= 220)).toBe(true);
+
+        // The voice reaches the end: the button is Read aloud again
+        await page.evaluate(() => window.smVoice.finish());
+        await expect(aloud).toHaveText('Read aloud');
+        await expect(aloud).toHaveAttribute('aria-pressed', 'false');
+
+        // Pressed while reading, it stops
+        await aloud.click();
+        await expect(aloud).toHaveText('Stop reading');
+        const before = await page.evaluate(() => window.smVoice.cancelled());
+        await aloud.click();
+        await expect(aloud).toHaveText('Read aloud');
+        expect(await page.evaluate(() => window.smVoice.cancelled())).toBeGreaterThan(before);
+
+        // Turning to another page of text stops it too; a page with no text has no button
+        await aloud.click();
+        const turning = await page.evaluate(() => window.smVoice.cancelled());
+        await area.getByRole('link', { name: 'Next page' }).click();
+        await expect(area.getByRole('heading', { level: 3 })).toHaveText('Page 2');
+        expect(await page.evaluate(() => window.smVoice.cancelled())).toBeGreaterThan(turning);
+        await expect(area.locator('[data-pdf-text-speak]')).toHaveCount(0);
+        await area.getByRole('link', { name: 'Next page' }).click();
+        await expect(area.locator('[data-pdf-text-speak]')).toBeVisible();
+        await expect(area.locator('[data-pdf-text-speak]')).toHaveText('Read aloud');
+        expect(problems).toEqual([]);
+    });
+
     test('Show this page in the viewer opens that page', async ({ page }) => {
         const viewer = await ready(page);
         await readText(page).click();

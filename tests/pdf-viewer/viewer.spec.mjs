@@ -150,6 +150,52 @@ test.describe('loading', () => {
         await expect(button(viewer, 'total-pages')).toHaveText('12');
     });
 
+    test('a sheet shows a turning circle until its picture is drawn', async ({ page }) => {
+        const viewer = await openViewer(page, '/wide-cover/');
+        const waiting = (n) => viewer.locator(`[data-pdf-page="${n}"] [data-pdf-role="page-loading"]`);
+        // The page being read is drawn: no circle. A page far below has not been: its circle is there
+        await expect(viewer.locator('[data-pdf-page="1"] canvas')).toHaveCount(1);
+        await expect(waiting(1)).toBeHidden();
+        await expect(viewer.locator('[data-pdf-page="40"] canvas')).toHaveCount(0);
+        expect(await waiting(40).evaluate((el) => el.hidden)).toBe(false);
+        expect(await waiting(40).locator('div').count()).toBe(1);
+        // A pale grey circle, not the site's green
+        const colour = await waiting(40).locator('div').evaluate((el) => getComputedStyle(el).borderTopColor + ' at ' + getComputedStyle(el).opacity);
+        expect(colour).toBe('rgb(108, 117, 125) at 0.25');
+        // Going there draws it, and the circle goes
+        await goTo(viewer, 40);
+        await expect(viewer.locator('[data-pdf-page="40"] canvas')).toHaveCount(1);
+        await expect(waiting(40)).toBeHidden();
+        // The circle sits in the middle of its sheet
+        const middle = await viewer.evaluate((el) => {
+            const sheet = el.querySelector('[data-pdf-page="50"]').getBoundingClientRect();
+            const circle = el.querySelector('[data-pdf-page="50"] [data-pdf-role="page-loading"]').getBoundingClientRect();
+            return Math.abs((circle.left + circle.right) / 2 - (sheet.left + sheet.right) / 2) < 2 && Math.abs((circle.top + circle.bottom) / 2 - (sheet.top + sheet.bottom) / 2) < 2;
+        });
+        expect(middle).toBe(true);
+    });
+
+    test('on a dense screen a page zoomed past 300% is drawn with two dots for every point', async ({ browser }) => {
+        // A computer screen with two dots per point. Nothing of the picture is thrown away
+        // at this zoom: the page's picture has as many dots as the screen shows
+        const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 1280, height: 900 } });
+        const dense = await context.newPage();
+        const viewer = await openViewer(dense, 'http://localhost:8888/leaders-guide/');
+        await goTo(viewer, 2);
+        const zoom = async () => parseInt(await button(viewer, 'zoom-level').textContent(), 10);
+        // Each press of Zoom in is a quarter more, so the first stop past 300% is under 375%
+        for (let i = 0; i < 12 && await zoom() < 300; i++) await button(viewer, 'zoom-in').click();
+        expect(await zoom()).toBeGreaterThanOrEqual(300);
+        expect(await zoom()).toBeLessThanOrEqual(376);
+        await goTo(viewer, 2);
+        await expect.poll(() => viewer.evaluate((el) => {
+            const sheet = el.querySelector('[data-pdf-page="2"]');
+            const picture = sheet.querySelector('canvas');
+            return picture ? Math.round((picture.width / sheet.getBoundingClientRect().width) * 10) / 10 : 0;
+        }), { timeout: 20000 }).toBe(2);
+        await context.close();
+    });
+
     test('a fold-out page does not push ordinary pages off-center', async ({ page }) => {
         const viewer = await openViewer(page, '/leaders-guide/');
         const box = await viewer.evaluate((el) => {
@@ -458,6 +504,64 @@ test.describe('reading scans', () => {
                 };
             });
         }).toEqual({ bothInView: true, centered: true, upright: true });
+    });
+
+    // A tall window: Fit page then makes one page larger than half the reading area, which is
+    // when a page alone in its row used to slide off to the side
+    for (const [path, what] of [['/one-page/', 'a one-page document'], ['/leaders-guide/', 'the cover of a longer one']]) {
+        test(`Two-page view keeps a page alone in its row in the middle (${what})`, async ({ page }) => {
+            await page.setViewportSize({ width: 1280, height: 1100 });
+            const viewer = await openViewer(page, path);
+            await button(viewer, 'zoom-page').click();
+            await button(viewer, 'spread').click();
+            await expect(button(viewer, 'spread')).toHaveAttribute('aria-pressed', 'true');
+            await expect.poll(() => viewer.evaluate((el) => {
+                const vp = el.querySelector('[data-pdf-role="viewport"]');
+                const area = vp.getBoundingClientRect();
+                const sheet = el.querySelector('[data-pdf-page="1"]').getBoundingClientRect();
+                return {
+                    inView: sheet.left >= area.left - 1 && sheet.right <= area.left + vp.clientWidth + 1,
+                    centered: Math.abs((sheet.left + sheet.right) / 2 - (area.left + vp.clientWidth / 2)) < 4,
+                    scrolledSideways: vp.scrollLeft > 0,
+                };
+            })).toEqual({ inView: true, centered: true, scrolledSideways: false });
+            if (path === '/one-page/') {
+                // With one page there is nothing to scroll sideways to
+                expect(await viewer.locator('[data-pdf-role="viewport"]').evaluate((vp) => vp.scrollWidth - vp.clientWidth)).toBeLessThanOrEqual(1);
+            }
+        });
+    }
+
+    test('Two-page view at Fit width has no sideways scroll', async ({ page }) => {
+        const viewer = await openViewer(page, '/wide-cover/');
+        await goTo(viewer, 6);
+        await button(viewer, 'spread').click();
+        await button(viewer, 'zoom-fit').click();
+        await expect(button(viewer, 'zoom-fit')).toHaveAttribute('aria-pressed', 'true');
+        await expect.poll(() => viewer.locator('[data-pdf-role="viewport"]').evaluate((vp) => vp.scrollWidth - vp.clientWidth)).toBeLessThanOrEqual(1);
+    });
+
+    test('the page list shows all three tabs and its X when the document has a table of contents', async ({ page }) => {
+        const viewer = await openViewer(page, '/leaders-guide/');
+        const list = viewer.locator('[data-pdf-role="sidebar"]');
+        if (await list.isHidden()) await button(viewer, 'sidebar').click();
+        await expect(list.locator('[data-pdf-tab="outline"]')).toBeVisible();
+        const fits = await list.evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            const parts = [...el.querySelectorAll('[data-pdf-tab], [data-pdf-control="sidebar-close"]')].filter((part) => !part.hidden);
+            return {
+                parts: parts.length,
+                allInside: parts.every((part) => { const r = part.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.left + el.clientWidth + 1; }),
+                sideways: el.scrollWidth - el.clientWidth,
+                oneLine: new Set(parts.filter((part) => part.hasAttribute('data-pdf-tab')).map((part) => Math.round(part.getBoundingClientRect().top))).size === 1,
+            };
+        });
+        expect(fits).toEqual({ parts: 4, allInside: true, sideways: 0, oneLine: true });
+        // A document without a table of contents keeps the narrower list
+        const plain = await openViewer(page, '/one-page/');
+        const plainList = plain.locator('[data-pdf-role="sidebar"]');
+        if (await plainList.isHidden()) await button(plain, 'sidebar').click();
+        expect(await plainList.evaluate((el) => el.style.width)).toBe('13.5rem');
     });
 
     test('Rotate turns only the current page', async ({ page }) => {

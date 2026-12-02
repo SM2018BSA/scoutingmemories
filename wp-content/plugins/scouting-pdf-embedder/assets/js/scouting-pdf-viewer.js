@@ -39,6 +39,13 @@
 
     // Largest canvas browsers reliably paint; bigger canvases silently render blank
     var MAX_CANVAS_PIXELS = 16777216;
+    // That is the limit on iPhone and iPad. Desktop browsers paint far larger canvases, so on a
+    // computer (a mouse or trackpad, not iOS) a page may be drawn with twice as many dots:
+    // enough for two dots per point at about 400% zoom, where a dense screen was drawn soft
+    var IS_DESKTOP = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches) &&
+        !/iPad|iPhone|iPod/.test(navigator.userAgent) &&
+        !(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    var MAX_PAGE_PIXELS = IS_DESKTOP ? MAX_CANVAS_PIXELS * 2 : MAX_CANVAS_PIXELS;
     var MIN_SCALE = 0.1;
     // High enough to study fine detail on small artifact scans (patches, neckerchiefs, photos)
     var MAX_SCALE = 5.0;
@@ -679,8 +686,19 @@
             }
         }
 
+        // Other scripts on the page follow the page being read (the text of the document under
+        // the viewer turns with it): once the document is open, 'scouting-pdf:page' is sent
+        // from the viewer each time that page changes
+        var announcedPage = null;
+        function announcePage() {
+            if (!api.ready || announcedPage === currentPage) return;
+            announcedPage = currentPage;
+            container.dispatchEvent(new CustomEvent('scouting-pdf:page', { bubbles: true, detail: { index: viewerIndex, page: currentPage } }));
+        }
+
         function updateUI() {
             var total = pdfDoc ? pdfDoc.numPages : 0;
+            announcePage();
             if (pageNumEl) {
                 if (document.activeElement !== pageNumEl) pageNumEl.value = currentPage;
                 if (total) pageNumEl.max = total;
@@ -846,7 +864,15 @@
             // The column is as wide as the reading area or the usual page (or spread), so
             // ordinary pages stay centered. A wider fold-out starts at the left edge and
             // scrolls sideways, instead of pushing every other page off-center.
-            var usual = Math.floor(typicalPageWidth() * scale) * (spread ? 2 : 1) + (spread ? PAGE_GAP : 0);
+            var perRow = pagesPerRow();
+            var usual = Math.floor(typicalPageWidth() * scale) * perRow + (perRow - 1) * PAGE_GAP;
+            if (spread && fitMode === 'page') {
+                // Fit page shows one row at a time, so the column follows the row being read:
+                // a page alone in its row (the cover, or a one-page document) sits in the
+                // middle like any other, instead of in the middle of room for two
+                var reading = rowOf(currentPage);
+                usual = reading.reduce(function(sum, n) { return sum + Math.floor(pages[n - 1].baseW * scale); }, 0) + (reading.length - 1) * PAGE_GAP;
+            }
             var colW = Math.max(getAvailableSize().width, usual);
             pagesEl.style.width = colW + 'px';
             var items = spread ? Array.prototype.slice.call(pagesEl.children) : pages.map(function(p) { return p.el; });
@@ -856,6 +882,12 @@
                     : parseFloat(node.style.width);
                 node.style.alignSelf = w > colW ? 'flex-start' : '';
             });
+        }
+
+        // Two-page view pairs pages up from the second one, so a document needs three pages
+        // before any row holds two
+        function pagesPerRow() {
+            return spread && pages.length > 2 ? 2 : 1;
         }
 
         // Pages sharing a row in two-page view: the first page alone (the cover), then pairs
@@ -886,14 +918,16 @@
             var avail = getAvailableSize();
             if (!pages.length || avail.width <= 0) return scale;
             var fit;
-            var width = typicalPageWidth() * (spread ? 2 : 1) + (spread ? PAGE_GAP : 0);
+            // The gap between two pages keeps its width at every zoom, so it is taken off the
+            // room first rather than scaled with the pages
+            var perRow = pagesPerRow();
             if (mode === 'page') {
                 var row = rowOf(currentPage).map(function(n) { return pages[n - 1]; });
-                var rowW = row.reduce(function(sum, p) { return sum + p.baseW; }, 0) + (row.length - 1) * PAGE_GAP;
+                var rowW = row.reduce(function(sum, p) { return sum + p.baseW; }, 0);
                 var rowH = Math.max.apply(null, row.map(function(p) { return p.baseH; }));
-                fit = Math.min((avail.width - 4) / rowW, (avail.height - 4) / rowH);
+                fit = Math.min((avail.width - 4 - (row.length - 1) * PAGE_GAP) / rowW, (avail.height - 4) / rowH);
             } else {
-                fit = (avail.width - 4) / width;
+                fit = (avail.width - 4 - (perRow - 1) * PAGE_GAP) / (typicalPageWidth() * perRow);
             }
             return clamp(fit, MIN_SCALE, MAX_SCALE);
         }
@@ -1029,6 +1063,7 @@
             if (p.canvas && p.canvas.parentNode) p.canvas.parentNode.removeChild(p.canvas);
             p.canvas = null;
             p.renderedKey = null;
+            if (p.waiting) p.waiting.hidden = false;
             removeTextLayer(p);
         }
 
@@ -1087,8 +1122,8 @@
             var viewport = getPageViewport(p.page, scale, p.rotation);
             var dpr = window.devicePixelRatio || 1;
             var pixels = viewport.width * viewport.height * dpr * dpr;
-            if (pixels > MAX_CANVAS_PIXELS) {
-                dpr = Math.max(0.5, Math.sqrt(MAX_CANVAS_PIXELS / (viewport.width * viewport.height)));
+            if (pixels > MAX_PAGE_PIXELS) {
+                dpr = Math.max(0.5, Math.sqrt(MAX_PAGE_PIXELS / (viewport.width * viewport.height)));
             }
 
             // Draw off-screen and swap in when done, so the previous (stretched) image stays
@@ -1115,6 +1150,7 @@
                     lastViewportWidth = viewportEl.clientWidth;
                     if (startPage > 1) goToPage(startPage, true);
                     api.ready = true;
+                    announcedPage = currentPage; // the page the document opens on is not a turn of the page
                     readyCallbacks.splice(0).forEach(function(fn) { fn(); });
                     document.dispatchEvent(new CustomEvent('scouting-pdf:ready', { detail: { index: viewerIndex } }));
                 }
@@ -1132,6 +1168,7 @@
                 p.el.insertBefore(canvas, p.el.firstChild);
                 p.canvas = canvas;
                 p.renderedKey = key;
+                if (p.waiting) p.waiting.hidden = true;
                 if (p.textLayerKey !== p.rotation) buildTextLayer(p);
                 done();
             }).catch(function(err) {
@@ -1577,7 +1614,12 @@
             var host = panel('outline');
             var tab = sidebar ? sidebar.querySelector('[data-pdf-tab="outline"]') : null;
             if (!host || !outline || !outline.length) return;
-            if (tab) tab.hidden = false;
+            if (tab && tab.hidden) {
+                tab.hidden = false;
+                // Three tabs (Pages, Contents, Details) and the X need more room than two
+                sidebar.style.width = '18rem';
+                if (!sidebar.hidden && !sidebarCovers()) onViewerResized();
+            }
             host.textContent = '';
             var render = function(items, depth) {
                 var ul = el('ul', 'list-unstyled mb-0' + (depth ? ' ps-3' : ' p-2'));
@@ -2998,7 +3040,15 @@
                     pageEl.setAttribute('data-page-label', 'Page ' + labelFor(num));
                     pageEl.setAttribute('role', 'img');
                     pageEl.setAttribute('aria-label', 'Page ' + num + ' of ' + doc.numPages + (hasDistinctLabel(num) ? ', printed page ' + labelFor(num) : ''));
-                    return { num: num, page: num === 1 ? firstPage : null, loading: null, el: pageEl, canvas: null, rotation: 0, baseW: 0, baseH: 0, renderedKey: null };
+                    // A turning circle in the middle of the sheet for as long as its picture
+                    // has not been drawn, so a blank sheet is never mistaken for an empty page.
+                    // Pale grey: a screenful of waiting sheets should look quiet, not busy
+                    var waiting = el('div', 'position-absolute top-50 start-50 translate-middle lh-1');
+                    waiting.setAttribute('data-pdf-role', 'page-loading');
+                    waiting.setAttribute('aria-hidden', 'true');
+                    waiting.appendChild(el('div', 'spinner-border text-secondary opacity-25'));
+                    pageEl.appendChild(waiting);
+                    return { num: num, page: num === 1 ? firstPage : null, loading: null, el: pageEl, canvas: null, waiting: waiting, rotation: 0, baseW: 0, baseH: 0, renderedKey: null };
                 });
                 if (urlSettings) {
                     applyUrlSettings(urlSettings, startPage);

@@ -6,6 +6,7 @@ leaders-guide.pdf  12 pages: roman-numeral front matter (i-iii) then 1-9, an out
                    document metadata, searchable text, a landscape page (printed p. 5)
                    and an image-only "scanned" page (printed p. 7).
 scan-only.pdf      3 image-only pages with no text layer, like an un-OCR'd scan.
+one-page.pdf       1 page.
 wide-cover.pdf     60 pages: a cover twice as wide as the 59 upright pages behind it.
 big-scan.pdf       24 image-only pages of about 300 KB each (7 MB in all), like a long scanned
                    book: big enough that the viewer loads it in pieces.
@@ -139,6 +140,15 @@ def wide_cover(path):
     c.save()
 
 
+def one_page(path):
+    c = canvas.Canvas(str(path), pagesize=letter)
+    c.setTitle("A single sheet")
+    c.setFont("Helvetica", 24)
+    c.drawString(72, 700, "The only page")
+    c.showPage()
+    c.save()
+
+
 if __name__ == "__main__":
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "fixtures")
     out.mkdir(parents=True, exist_ok=True)
@@ -146,4 +156,5 @@ if __name__ == "__main__":
     scan_only(out / "scan-only.pdf")
     big_scan(out / "big-scan.pdf")
     wide_cover(out / "wide-cover.pdf")
+    one_page(out / "one-page.pdf")
     print("wrote fixtures to", out)

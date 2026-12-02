@@ -3,7 +3,7 @@
  * Plugin Name: Scouting PDF Embedder
  * Plugin URI: https://scoutingmemories.org/
  * Description: PDF viewer for Scouting Memories, built for research: printed page numbers, page links, citations, thumbnails, image adjustments for faded scans, page rotation, two-page view and sharing part of a page as a picture. Replaces the commercial PDF Embedder and keeps its shortcodes and blocks working.
- * Version: 2.8.1
+ * Version: 2.9.0
  * Author: Roger Ellis / Scouting Memories
  * License: GPL-2.0+
  * Text Domain: scouting-pdf-embedder
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SCOUTING_PDF_VERSION', '2.8.1');
+define('SCOUTING_PDF_VERSION', '2.9.0');
 define('SCOUTING_PDFJS_VERSION', '6.3.289');
 define('SCOUTING_PDF_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('SCOUTING_PDF_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -884,11 +884,12 @@ class Scouting_PDF_Embedder {
                 <aside class="flex-shrink-0 overflow-auto border-end bg-body" style="width: 13.5rem" data-pdf-role="sidebar" aria-label="Document navigation" hidden>
                     <div class="nav nav-tabs nav-fill flex-nowrap sticky-top bg-body px-1 pt-1" data-pdf-role="tabs">
                         <?php /* For screen readers the tabs are a list of their own: the X beside them is not a tab.
-                           display: contents keeps them laid out as parts of the bar (.flex-fill shares its width). */ ?>
+                           display: contents keeps them laid out as parts of the bar (.flex-fill shares its width).
+                           .px-2: less room at the sides of each word, so three tabs and the X fit the page list. */ ?>
                         <div role="tablist" style="display: contents">
-                            <button type="button" class="nav-link flex-fill active" role="tab" aria-selected="true" data-pdf-tab="thumbs">Pages</button>
-                            <button type="button" class="nav-link flex-fill" role="tab" aria-selected="false" data-pdf-tab="outline" hidden>Contents</button>
-                            <button type="button" class="nav-link flex-fill" role="tab" aria-selected="false" data-pdf-tab="info">Details</button>
+                            <button type="button" class="nav-link flex-fill px-2 active" role="tab" aria-selected="true" data-pdf-tab="thumbs">Pages</button>
+                            <button type="button" class="nav-link flex-fill px-2" role="tab" aria-selected="false" data-pdf-tab="outline" hidden>Contents</button>
+                            <button type="button" class="nav-link flex-fill px-2" role="tab" aria-selected="false" data-pdf-tab="info">Details</button>
                         </div>
                         <button type="button" class="btn-close align-self-center ms-auto me-1" data-pdf-control="sidebar-close" aria-label="Close the sidebar"></button>
                     </div>
