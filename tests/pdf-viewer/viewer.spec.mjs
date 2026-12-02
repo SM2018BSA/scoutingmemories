@@ -196,6 +196,34 @@ test.describe('loading', () => {
         await context.close();
     });
 
+    test('a small picture in the page list shows the same turning circle until it is drawn', async ({ page }) => {
+        const viewer = await openViewer(page, '/wide-cover/');
+        const list = viewer.locator('[data-pdf-role="sidebar"]');
+        if (await list.isHidden()) await button(viewer, 'sidebar').click();
+        const small = (n) => list.locator(`[data-pdf-thumb="${n}"]`);
+        // The first one is drawn: its picture, no circle
+        await expect(small(1).locator('canvas')).toHaveCount(1);
+        await expect(small(1).locator('[data-pdf-role="thumb-loading"]')).toHaveCount(0);
+        // One far down the list is not: a pale grey circle in the middle of its box
+        await expect(small(50).locator('canvas')).toHaveCount(0);
+        const circle = small(50).locator('[data-pdf-role="thumb-loading"] > span');
+        await expect(circle).toHaveCount(1);
+        expect(await circle.evaluate((el) => getComputedStyle(el).borderTopColor + ' at ' + getComputedStyle(el).opacity)).toBe('rgb(108, 117, 125) at 0.25');
+        const middle = await small(50).evaluate((btn) => {
+            const box = btn.firstElementChild.getBoundingClientRect();
+            const c = btn.querySelector('[data-pdf-role="thumb-loading"] > span').getBoundingClientRect();
+            return Math.abs((c.left + c.right) / 2 - (box.left + box.right) / 2) < 2 && Math.abs((c.top + c.bottom) / 2 - (box.top + box.bottom) / 2) < 2;
+        });
+        expect(middle).toBe(true);
+        // Scrolled to, it is drawn and the circle goes
+        await small(50).scrollIntoViewIfNeeded();
+        await expect(small(50).locator('canvas')).toHaveCount(1);
+        await expect(small(50).locator('[data-pdf-role="thumb-loading"]')).toHaveCount(0);
+        // The page you are reading still has its coloured border around the box
+        await small(50).click();
+        await expect(small(50)).toHaveAttribute('aria-current', 'page');
+    });
+
     test('a fold-out page does not push ordinary pages off-center', async ({ page }) => {
         const viewer = await openViewer(page, '/leaders-guide/');
         const box = await viewer.evaluate((el) => {
