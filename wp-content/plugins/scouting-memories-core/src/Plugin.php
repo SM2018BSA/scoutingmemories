@@ -112,5 +112,9 @@ final class Plugin {
 		$covers = new Search\CoverPicture();
 		$covers->register();
 		( new Search\Suggestions( $covers, $indexing_line ) )->register();
+		// Each answer to the box is worked out once and kept for every visitor until something
+		// searched changes, and may be used again for a few minutes without asking.
+		( new Search\SavedSuggestions() )->register();
+		( new Search\ReusableSuggestions() )->register();
 	}
 }

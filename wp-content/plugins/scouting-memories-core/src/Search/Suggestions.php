@@ -22,12 +22,27 @@ final class Suggestions {
 	/** The mark the box puts on its requests. */
 	public const REQUEST_MARK = 'sm_suggest';
 
+	/** WordPress's own search address. */
+	private const ROUTE = '/wp/v2/search';
+
 	private CoverPicture $covers;
 	private IndexingLine $lines;
 
 	public function __construct( CoverPicture $covers, IndexingLine $lines ) {
 		$this->covers = $covers;
 		$this->lines  = $lines;
+	}
+
+	/**
+	 * Is this a request from the box whose answer is the same for every visitor? The box asks
+	 * without a login, so its answers only ever hold published memories; a request made as a
+	 * logged-in person (who may see private ones) is not for everyone.
+	 */
+	public static function is_for_everyone( \WP_REST_Request $request ): bool {
+		return 'GET' === $request->get_method()
+			&& self::ROUTE === $request->get_route()
+			&& (bool) $request->get_param( self::REQUEST_MARK )
+			&& ! is_user_logged_in();
 	}
 
 	public function register(): void {

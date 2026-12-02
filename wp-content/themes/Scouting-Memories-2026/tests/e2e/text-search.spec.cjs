@@ -138,6 +138,30 @@ test.describe('suggestions while typing', () => {
 		expect(view.jsErrors).toEqual([]);
 	});
 
+	test('an answer is worked out once, kept for every visitor, and may be used again for a few minutes', async ({ request }) => {
+		const address = (words) => `/wp-json/wp/v2/search?search=${encodeURIComponent(words)}&type=post&subtype=post&per_page=12&sm_suggest=1&_fields=id,title,url,sm_cover,sm_line`;
+		const first = await request.get(address('brooklyn'));
+		const second = await request.get(address('brooklyn'));
+
+		// The second visitor gets the kept answer, and it is the same answer.
+		expect(['fresh', 'saved']).toContain(first.headers()['x-sm-suggestions']);
+		expect(second.headers()['x-sm-suggestions']).toBe('saved');
+		expect(await second.text()).toBe(await first.text());
+		expect(second.headers()['x-wp-total']).toBe(first.headers()['x-wp-total']);
+		// Capitals and extra spaces are the same words.
+		expect((await request.get(address('  BROOKLYN '))).headers()['x-sm-suggestions']).toBe('saved');
+
+		// A browser, or a cache in front of the site, may use an answer again for five minutes.
+		expect(first.headers()['cache-control']).toBe('public, max-age=300');
+		expect(second.headers()['cache-control']).toBe('public, max-age=300');
+
+		// Other words have their own answer; a search that is not from the box is left alone.
+		expect(await (await request.get(address('lodge'))).text()).not.toBe(await first.text());
+		const plain = await request.get('/wp-json/wp/v2/search?search=brooklyn');
+		expect(plain.headers()['x-sm-suggestions']).toBeUndefined();
+		expect(plain.headers()['cache-control'] || '').not.toContain('public');
+	});
+
 	test("a memory with a PDF shows the PDF's cover picture", async ({ page }) => {
 		await type(page, 'Camp Ed Murphy');
 
