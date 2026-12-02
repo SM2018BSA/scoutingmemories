@@ -21,7 +21,7 @@ $text = isset($document['pages'][$page]) ? $document['pages'][$page] : '';
 // A link that fetches a page into the section; without scripts it opens the post at that page
 $turn = function ($to, $label) use ($post, $document) {
     printf(
-        '<a class="btn btn-outline-secondary px-3 py-2" href="%s" hx-get="%s" hx-target="closest [data-pdf-text-area]" hx-swap="innerHTML">%s</a>',
+        '<a class="btn btn-outline-secondary px-3 py-2" href="%s" hx-get="%s" hx-target="closest [data-pdf-text-area]" hx-swap="innerHTML" data-pdf-text-turn>%s</a>',
         esc_url(Scouting_PDF_Transcript::page_link($post, $document['doc_key'], $to)),
         esc_url(Scouting_PDF_Transcript::fetch_url($post, $document['doc_key'], $to)),
         esc_html($label)

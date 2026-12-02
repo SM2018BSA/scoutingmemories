@@ -938,11 +938,17 @@ test.describe('page OCR (Text button)', () => {
         expect(rows).toHaveLength(1);
         expect(rows[0]).toMatchObject({ page: 4, status: 'done', asks: 1, pdf_url: STORAGE_PDF });
 
-        // A visitor who isn't logged in sees the saved text, and the service isn't asked again
+        // The post keeps the text now. A visitor who isn't logged in reads it under the pages:
+        // Read text has taken the Text button's place, and the service isn't asked again
         await page.context().clearCookies();
-        const again = await openText(page);
-        await expect(again.dialog).toContainText('Machine-read text.');
-        await expect(again.dialog).toContainText('Waterfront rules: every Scout swims with a buddy.');
+        const next = await openViewer(page, DOC);
+        await expect(button(next, 'ocr')).toHaveCount(0);
+        await goTo(next, 4);
+        await expect.poll(() => currentPage(next)).toBe(4);
+        await button(next, 'read-text').click();
+        const kept = page.locator('[data-pdf-text]');
+        await expect(kept.getByRole('heading', { level: 3 })).toHaveText('Page 4');
+        await expect(kept).toContainText('Waterfront rules: every Scout swims with a buddy.');
         expect(await sentToService()).toHaveLength(sent.length);
     });
 

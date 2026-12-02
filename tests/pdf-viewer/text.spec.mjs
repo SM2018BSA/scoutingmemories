@@ -150,6 +150,66 @@ test.describe('Text of this document', () => {
         expect(problems).toEqual([]);
     });
 
+    test('Read text brings the text to the top of the window at once', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        const viewer = await ready(page);
+        await viewer.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        const top = () => section(page).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+        // From the first page (its text came with the post) and from another (its text is fetched)
+        await readText(page).click();
+        await expect(section(page)).toBeVisible();
+        expect(Math.abs(await top())).toBeLessThanOrEqual(1);
+        await readText(page).click();
+        await viewer.evaluate((el) => { el.scrollIntoView({ block: 'start' }); el.scoutingPdf.goToPage(4); });
+        await expect.poll(() => viewer.evaluate((el) => el.scoutingPdf.currentPage())).toBe(4);
+        await readText(page).click();
+        await expect(section(page).getByRole('heading', { level: 3 })).toHaveText('Page 4');
+        await expect.poll(async () => Math.abs(await top())).toBeLessThanOrEqual(1);
+        expect(problems).toEqual([]);
+    });
+
+    test('Previous page and Next page under the text turn the page in the viewer too', async ({ page }) => {
+        const fetched = pageRequests(page);
+        const viewer = await ready(page);
+        const reading = () => viewer.evaluate((el) => el.scoutingPdf.currentPage());
+        await readText(page).click();
+        const area = section(page).locator('[data-pdf-text-area]');
+        const heading = area.getByRole('heading', { level: 3 });
+
+        await area.getByRole('link', { name: 'Next page' }).click();
+        await expect(heading).toHaveText('Page 2');
+        await expect.poll(reading).toBe(2);
+        // Page 3 has not been read: the text goes on to page 4, and so does the viewer
+        await area.getByRole('link', { name: 'Next page' }).click();
+        await expect(heading).toHaveText('Page 4');
+        await expect.poll(reading).toBe(4);
+        await area.getByRole('link', { name: 'Previous page' }).click();
+        await expect(heading).toHaveText('Page 2');
+        await expect.poll(reading).toBe(2);
+        // Each page of text was asked for once: the viewer turning did not ask again
+        await page.waitForTimeout(600);
+        expect(fetched).toEqual(['2', '4', '2']);
+
+        // Turned in the viewer to a page that has not been read, the text shows the next one
+        // that has, and the viewer stays on the page the reader turned to
+        await viewer.evaluate((el) => el.scoutingPdf.goToPage(3));
+        await expect(heading).toHaveText('Page 4');
+        await page.waitForTimeout(600);
+        expect(await reading()).toBe(3);
+        expect(problems).toEqual([]);
+    });
+
+    test('where Read text is offered the Text button is not: the text is read under the pages', async ({ page }) => {
+        const viewer = await ready(page);
+        await expect(readText(page)).toBeVisible();
+        await expect(viewer.locator('[data-pdf-control="ocr"]')).toHaveCount(0);
+        // A document with no kept text has the Text button, and no Read text
+        textState('clear');
+        const bare = await ready(page);
+        await expect(bare.locator('[data-pdf-control="ocr"]')).toBeVisible();
+        await expect(bare.locator('[data-pdf-control="read-text"]')).toHaveCount(0);
+    });
+
     test('Read aloud has the browser read the page of text shown, and stops when asked or when the page turns', async ({ page }) => {
         // A stand-in voice that keeps what it is told to say
         await page.addInitScript(() => {
@@ -205,6 +265,8 @@ test.describe('Text of this document', () => {
         await readText(page).click();
         const area = section(page).locator('[data-pdf-text-area]');
         await area.getByRole('link', { name: 'Next page' }).click();
+        // Wait for that page of text: a second press before it arrives would land on the old link
+        await expect(area.getByRole('heading', { level: 3 })).toHaveText('Page 2');
         await area.getByRole('link', { name: 'Next page' }).click();
         await expect(area.getByRole('heading', { level: 3 })).toHaveText('Page 4');
         await area.getByRole('link', { name: 'Show this page in the viewer' }).click();
@@ -260,7 +322,8 @@ test.describe('Text of this document', () => {
         await expect(readText(page)).toHaveCount(0);
     });
 
-    // The top bar with Read text beside Text: every button whole, inside the bar, on one line
+    // The top bar with Read text (which takes the Text button's place): every button whole, inside
+    // the bar, on one line
     for (const [size, width] of [['lg', 1280], ['sm', 768], ['xxs', 360]]) {
         test(`the top bar with Read text still fits (${size}, ${width}px)`, async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
@@ -273,7 +336,7 @@ test.describe('Text of this document', () => {
                     return { name: b.getAttribute('data-pdf-control'), left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height, barLeft: bar.left, barRight: bar.right };
                 });
             });
-            expect(layout.map((b) => b.name)).toEqual(['sidebar', 'adjust', 'rotate', 'cite', 'ocr', 'read-text', 'spread', 'fullscreen']);
+            expect(layout.map((b) => b.name)).toEqual(['sidebar', 'adjust', 'rotate', 'cite', 'read-text', 'spread', 'fullscreen']);
             for (const b of layout) {
                 expect(b.left, b.name).toBeGreaterThanOrEqual(b.barLeft);
                 expect(b.right, b.name).toBeLessThanOrEqual(b.barRight + 0.5);

@@ -99,10 +99,50 @@
         var viewer = button.closest('[data-pdf-viewer]');
         var page = viewer && viewer.scoutingPdf && viewer.scoutingPdf.ready ? viewer.scoutingPdf.currentPage() : 0;
         setOpen(section, true);
+        // The text is under the viewer: bring it to the top of the window at once, and again
+        // when its page has arrived (a page of another length moves it)
+        bringIntoView(section);
         load(section, page).then(function () {
-            section.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            bringIntoView(section);
         });
     });
+
+    // Put the text front and centre: its top at the top of the window. A jump, not a glide:
+    // a glide is cut short when the text under it changes length, and some browsers skip it
+    function bringIntoView(section) {
+        section.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+
+    // The viewer a section's text belongs to (the post's first, second, ... viewer)
+    function viewerFor(section) {
+        var number = String(section.getAttribute('data-pdf-text-viewer') || '').replace(/[^0-9]/g, '');
+        return number ? document.querySelector('[data-pdf-viewer][data-pdf-index="' + number + '"]') : null;
+    }
+
+    // Previous page / Next page under the text turn the page in the viewer too, so the scan
+    // and its text stay together whichever one is turned. The link is noted when it is
+    // pressed; the viewer is turned once the new page of text is in place.
+    document.addEventListener('click', function (event) {
+        var link = event.target.closest && event.target.closest('[data-pdf-text-turn]');
+        var section = link ? link.closest('[data-pdf-text]') : null;
+        if (section) {
+            section.pdfTextTurnsViewer = true;
+        }
+    });
+
+    function turnViewerTo(section) {
+        var viewer = viewerFor(section);
+        var page = shownPage(section);
+        if (!viewer || !viewer.scoutingPdf || !viewer.scoutingPdf.ready || !page) {
+            return;
+        }
+        // The viewer will say which page it is on now; that page of text is already here
+        section.pdfTextWanted = page;
+        section.pdfTextAsked = page;
+        if (viewer.scoutingPdf.currentPage() !== page) {
+            viewer.scoutingPdf.goToPage(page);
+        }
+    }
 
     // While the text is open it turns with the page being read in the viewer (the viewer
     // sends 'scouting-pdf:page'). Leafing quickly through a document asks for the last page
@@ -247,6 +287,12 @@
     document.addEventListener('htmx:afterSwap', function (event) {
         if (event.target && event.target.querySelectorAll) {
             showSpeakButtons(event.target);
+        }
+        // The page of text asked for with Previous page / Next page is here: the viewer follows
+        var section = event.target && event.target.closest ? event.target.closest('[data-pdf-text]') : null;
+        if (section && section.pdfTextTurnsViewer) {
+            section.pdfTextTurnsViewer = false;
+            turnViewerTo(section);
         }
     });
     window.addEventListener('pagehide', function () {
