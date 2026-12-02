@@ -82,7 +82,8 @@ class Scouting_PDF_Transcript {
             ));
             $html .= ob_get_clean();
         }
-        return $html;
+        /** The sections' HTML, for a site that dresses it in its own class names */
+        return (string) apply_filters('scouting_pdf_text_html', $html, $post);
     }
 
     /**
@@ -126,7 +127,10 @@ class Scouting_PDF_Transcript {
         }
         // Text changes only when a page is read or corrected: browsers may keep it a few minutes
         header('Cache-Control: ' . (is_user_logged_in() ? 'private, no-cache' : 'public, max-age=300'));
+        ob_start();
         self::render_page($post, $document, self::nearest_page($document['pages'], $page));
+        // The same filter as the whole section: one page of text is a piece of it
+        echo apply_filters('scouting_pdf_text_html', (string) ob_get_clean(), $post); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the template escapes.
         wp_die();
     }
 

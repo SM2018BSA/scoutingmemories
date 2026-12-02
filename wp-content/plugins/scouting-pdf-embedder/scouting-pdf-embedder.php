@@ -3,7 +3,7 @@
  * Plugin Name: Scouting PDF Embedder
  * Plugin URI: https://scoutingmemories.org/
  * Description: PDF viewer for Scouting Memories, built for research: printed page numbers, page links, citations, thumbnails, image adjustments for faded scans, page rotation, two-page view and sharing part of a page as a picture. Replaces the commercial PDF Embedder and keeps its shortcodes and blocks working.
- * Version: 2.7.0
+ * Version: 2.8.0
  * Author: Roger Ellis / Scouting Memories
  * License: GPL-2.0+
  * Text Domain: scouting-pdf-embedder
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SCOUTING_PDF_VERSION', '2.7.0');
+define('SCOUTING_PDF_VERSION', '2.8.0');
 define('SCOUTING_PDFJS_VERSION', '6.3.289');
 define('SCOUTING_PDF_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('SCOUTING_PDF_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -260,6 +260,12 @@ class Scouting_PDF_Embedder {
                 $config['ocrLoginUrl'] = wp_login_url((is_singular() && get_permalink()) ? get_permalink() : home_url('/'));
             }
         }
+        /**
+         * What the viewer's script is told. A site whose theme has no Bootstrap adds
+         * 'classMap' (a list of [Bootstrap class names, the site's own class names]) and
+         * 'icons' (Bootstrap Icon name => the HTML of the site's own drawing of it).
+         */
+        $config = (array) apply_filters('scouting_pdf_viewer_config', $config);
         wp_add_inline_script('scouting-pdf-viewer-js', 'window.ScoutingPdfConfig = ' . wp_json_encode($config) . ';', 'before');
 
         // Known before the content renders: load the stylesheet in the head, so the viewer
@@ -876,10 +882,14 @@ class Scouting_PDF_Embedder {
 
             <div class="d-flex flex-grow-1 position-relative overflow-hidden" data-pdf-role="body">
                 <aside class="flex-shrink-0 overflow-auto border-end bg-body" style="width: 13.5rem" data-pdf-role="sidebar" aria-label="Document navigation" hidden>
-                    <div class="nav nav-tabs nav-fill flex-nowrap sticky-top bg-body px-1 pt-1" role="tablist" data-pdf-role="tabs">
-                        <button type="button" class="nav-link active" role="tab" aria-selected="true" data-pdf-tab="thumbs">Pages</button>
-                        <button type="button" class="nav-link" role="tab" aria-selected="false" data-pdf-tab="outline" hidden>Contents</button>
-                        <button type="button" class="nav-link" role="tab" aria-selected="false" data-pdf-tab="info">Details</button>
+                    <div class="nav nav-tabs nav-fill flex-nowrap sticky-top bg-body px-1 pt-1" data-pdf-role="tabs">
+                        <?php /* For screen readers the tabs are a list of their own: the X beside them is not a tab.
+                           display: contents keeps them laid out as parts of the bar (.flex-fill shares its width). */ ?>
+                        <div role="tablist" style="display: contents">
+                            <button type="button" class="nav-link flex-fill active" role="tab" aria-selected="true" data-pdf-tab="thumbs">Pages</button>
+                            <button type="button" class="nav-link flex-fill" role="tab" aria-selected="false" data-pdf-tab="outline" hidden>Contents</button>
+                            <button type="button" class="nav-link flex-fill" role="tab" aria-selected="false" data-pdf-tab="info">Details</button>
+                        </div>
                         <button type="button" class="btn-close align-self-center ms-auto me-1" data-pdf-control="sidebar-close" aria-label="Close the sidebar"></button>
                     </div>
                     <div data-pdf-panel="thumbs" role="tabpanel"></div>
@@ -901,7 +911,7 @@ class Scouting_PDF_Embedder {
                    covers the pages with a light wash (instead of darkening the whole web page) and opens
                    centered over the document. It also shows in fullscreen. */ ?>
                 <div class="modal fade position-absolute bg-white bg-opacity-75" tabindex="-1" data-bs-backdrop="false" aria-labelledby="scouting-pdf-<?php echo $n; ?>-dialog-title" aria-hidden="true" data-pdf-role="dialog">
-                    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" data-pdf-role="dialog-box">
                         <div class="modal-content shadow">
                             <div class="modal-header">
                                 <h5 class="modal-title" id="scouting-pdf-<?php echo $n; ?>-dialog-title" data-pdf-role="dialog-title"></h5>
@@ -940,7 +950,8 @@ class Scouting_PDF_Embedder {
 
         </div>
         <?php
-        return ob_get_clean();
+        /** One viewer's HTML, for a site that dresses it in its own class names */
+        return (string) apply_filters('scouting_pdf_viewer_html', (string) ob_get_clean(), $url);
     }
 }
 
@@ -974,9 +985,14 @@ Scouting_PDF_Text_Sync::get_instance();
 require_once SCOUTING_PDF_PLUGIN_DIR . 'includes/class-scouting-pdf-transcript.php';
 Scouting_PDF_Transcript::get_instance();
 
-// The site's search box also finds words inside the documents
+// The site's search box also finds words inside the documents, unless another part of the
+// site searches the documents' text itself (it answers false on scouting_pdf_search_enabled)
 require_once SCOUTING_PDF_PLUGIN_DIR . 'includes/class-scouting-pdf-search.php';
-Scouting_PDF_Search::get_instance();
+add_action('plugins_loaded', function () {
+    if (apply_filters('scouting_pdf_search_enabled', true)) {
+        Scouting_PDF_Search::get_instance();
+    }
+});
 
 // The site's term names (Camp_Wabaningo_16145) as words a person reads
 require_once SCOUTING_PDF_PLUGIN_DIR . 'includes/class-scouting-pdf-term-names.php';

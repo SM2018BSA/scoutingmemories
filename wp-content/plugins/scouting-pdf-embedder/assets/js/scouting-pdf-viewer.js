@@ -66,9 +66,39 @@
         return Math.max(min, Math.min(max, val));
     }
 
+    // A site whose theme has no Bootstrap hands the viewer its own class names: classMap is a
+    // list of [Bootstrap names, replacement] (set with the scouting_pdf_viewer_config filter).
+    // Names listed together ("btn btn-primary") are swapped as one when all of them are asked
+    // for, before single names; a name that is not listed stays as it is.
+    var classMap = (config.classMap || []).map(function(pair) {
+        return { names: String(pair[0]).split(/\s+/).filter(Boolean), to: String(pair[1] || '') };
+    }).sort(function(a, b) { return b.names.length - a.names.length; });
+
+    function cx(classNames) {
+        if (!classNames) return '';
+        if (!classMap.length) return classNames;
+        var left = String(classNames).split(/\s+/).filter(Boolean);
+        var out = [];
+        classMap.forEach(function(entry) {
+            for (var i = 0; i < entry.names.length; i++) {
+                if (left.indexOf(entry.names[i]) === -1) return;
+            }
+            left = left.filter(function(name) { return entry.names.indexOf(name) === -1; });
+            if (entry.to) out.push(entry.to);
+        });
+        return left.concat(out).join(' ');
+    }
+
+    // Switch class names on or off, swapped the same way
+    function setClasses(node, classNames, on) {
+        cx(classNames).split(/\s+/).filter(Boolean).forEach(function(name) {
+            node.classList.toggle(name, !!on);
+        });
+    }
+
     function el(tag, className, text) {
         var node = document.createElement(tag);
-        if (className) node.className = className;
+        if (className) node.className = cx(className);
         if (text !== undefined && text !== null) node.textContent = text;
         return node;
     }
@@ -79,9 +109,16 @@
         });
     }
 
-    // Icon and label for a button, the same larger icon (.fs-5) as the toolbar buttons
+    // An icon, the same larger size (.fs-5) as the toolbar buttons: a Bootstrap Icon, or the
+    // site's own drawing of it (config.icons, by the icon's Bootstrap name)
+    function iconHtml(icon) {
+        if (config.icons && config.icons[icon]) return config.icons[icon];
+        return '<i class="' + cx('bi ' + icon + ' fs-5 lh-1') + '" aria-hidden="true"></i>';
+    }
+
+    // Icon and label for a button
     function iconLabel(icon, label) {
-        return '<i class="bi ' + icon + ' fs-5 lh-1" aria-hidden="true"></i> ' + escHtml(label);
+        return iconHtml(icon) + ' ' + escHtml(label);
     }
 
     function isTypingTarget(t) {
@@ -382,8 +419,16 @@
     // Bootstrap tooltips (from the theme's bootstrap.bundle) explain what each control does.
     // They're placed inside the viewer so they still show in fullscreen.
     function initTooltips(container) {
-        if (!window.bootstrap || !window.bootstrap.Tooltip) return;
         var els = container.querySelectorAll('[data-bs-toggle="tooltip"]');
+        if (!window.bootstrap || !window.bootstrap.Tooltip) {
+            // No Bootstrap on this site: the browser's own hint
+            for (var n = 0; n < els.length; n++) {
+                if (!els[n].getAttribute('title') && els[n].getAttribute('data-bs-title')) {
+                    els[n].setAttribute('title', els[n].getAttribute('data-bs-title'));
+                }
+            }
+            return;
+        }
         for (var i = 0; i < els.length; i++) {
             (function(node) {
                 var tip = window.bootstrap.Tooltip.getOrCreateInstance(node, {
@@ -1014,7 +1059,7 @@
                 if (!firstRenderDone) {
                     firstRenderDone = true;
                     if (loadingEl) {
-                        loadingEl.classList.add('d-none');
+                        setClasses(loadingEl, 'd-none', true);
                     }
                     pagesEl.style.visibility = '';
                     setState('ready');
@@ -1468,10 +1513,10 @@
             if (!thumbButtons.length) return;
             thumbButtons.forEach(function(b, i) {
                 var on = i + 1 === currentPage;
-                b.firstChild.classList.toggle('border-primary', on);
-                b.lastChild.classList.toggle('text-primary', on);
-                b.lastChild.classList.toggle('fw-bold', on);
-                b.lastChild.classList.toggle('text-muted', !on);
+                setClasses(b.firstChild, 'border-primary', on);
+                setClasses(b.lastChild, 'text-primary', on);
+                setClasses(b.lastChild, 'fw-bold', on);
+                setClasses(b.lastChild, 'text-muted', !on);
                 if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
             });
             var btn = thumbButtons[currentPage - 1];
@@ -1658,8 +1703,9 @@
             }
             var sidebarCloseBtn = control('sidebar-close');
             if (sidebarCloseBtn) {
-                sidebarCloseBtn.classList.remove('btn-link', 'text-muted');
-                if (!sidebarCloseBtn.classList.contains('btn-close')) sidebarCloseBtn.classList.add('btn-close');
+                setClasses(sidebarCloseBtn, 'btn-link', false);
+                setClasses(sidebarCloseBtn, 'text-muted', false);
+                setClasses(sidebarCloseBtn, 'btn-close', true);
                 sidebarCloseBtn.addEventListener('click', function(e) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -1692,16 +1738,24 @@
             var host = q('[data-pdf-role="dialog-body"]');
             host.textContent = '';
             host.appendChild(body);
-            var box = dialog.querySelector('.modal-dialog');
-            box.classList.toggle('modal-xl', size === 'xl');
-            box.classList.toggle('modal-lg', size !== 'xl');
+            var box = dialog.querySelector('[data-pdf-role="dialog-box"]') || dialog.querySelector('.modal-dialog');
+            setClasses(box, 'modal-xl', size === 'xl');
+            setClasses(box, 'modal-lg', size !== 'xl');
             initTooltips(host);
             dialogOpen = true;
             if (modal) {
                 modal.show();
             } else {
+                // No Bootstrap on this site: show the window ourselves, tell screen readers it
+                // is open, and move the keyboard into it
                 dialog.style.display = 'block';
                 dialog.classList.add('show');
+                dialog.removeAttribute('aria-hidden');
+                dialog.setAttribute('aria-modal', 'true');
+                dialog.setAttribute('role', 'dialog');
+                var closeButton = control('dialog-close');
+                if (closeButton) closeButton.focus({ preventScroll: true });
+                dialog.dispatchEvent(new CustomEvent('shown.bs.modal'));
             }
         }
 
@@ -1712,6 +1766,9 @@
             } else {
                 dialog.classList.remove('show');
                 dialog.style.display = 'none';
+                dialog.setAttribute('aria-hidden', 'true');
+                dialog.removeAttribute('aria-modal');
+                dialog.removeAttribute('role');
                 dialogClosed();
             }
             return true;
@@ -1732,13 +1789,14 @@
 
         function toast(message, actionLabel, action, timeout) {
             if (!toasts) return;
-            var existing = toasts.querySelectorAll('.toast');
+            var existing = toasts.querySelectorAll('[data-pdf-role="toast"]');
             if (existing.length > 2) {
                 existing[0].remove();
             }
             // Bootstrap's toast with a close button, as in its documentation
             var t = el('div', 'toast show align-items-center');
             t.setAttribute('role', 'status');
+            t.setAttribute('data-pdf-role', 'toast');
             var row = el('div', 'd-flex');
             row.appendChild(el('div', 'toast-body', message));
             if (actionLabel) {
@@ -1906,7 +1964,7 @@
 
             var urlGroup = el('div', 'input-group');
             var urlIcon = el('span', 'input-group-text');
-            urlIcon.innerHTML = '<i class="bi bi-link-45deg fs-5 lh-1" aria-hidden="true"></i>';
+            urlIcon.innerHTML = iconHtml('bi-link-45deg');
             var urlInput = el('input', 'form-control');
             urlInput.type = 'text';
             urlInput.readOnly = true;
@@ -2107,7 +2165,7 @@
             cancelSnapshot();
             snap = { active: true };
             container.classList.add('is-snapshot');
-            viewportEl.classList.add('user-select-none');
+            setClasses(viewportEl, 'user-select-none', true);
             updateCursor();
             snap.hint = toast('Drag a box around the part of the page you want to keep. Press Esc to cancel.', null, null, 6000);
         }
@@ -2119,7 +2177,7 @@
             if (snap.hint && snap.hint.parentNode) snap.hint.remove();
             snap = null;
             container.classList.remove('is-snapshot');
-            viewportEl.classList.remove('user-select-none');
+            setClasses(viewportEl, 'user-select-none', false);
             updateCursor();
             return true;
         }
@@ -2418,10 +2476,10 @@
         // viewer covers the window, and the page behind it stops scrolling
         var EXPANDED = ['is-expanded', 'position-fixed', 'top-0', 'start-0', 'w-100', 'h-100', 'm-0', 'rounded-0'];
         function setExpanded(on) {
-            EXPANDED.forEach(function(c) { container.classList.toggle(c, on); });
+            EXPANDED.forEach(function(c) { setClasses(container, c, on); });
             container.style.zIndex = on ? '1050' : '';
             container.style.maxHeight = on ? 'none' : '';
-            document.body.classList.toggle('overflow-hidden', on);
+            setClasses(document.body, 'overflow-hidden', on);
             onViewerResized();
         }
 
@@ -2725,7 +2783,8 @@
             container.focus({ preventScroll: true });
             pan = { x: e.clientX, y: e.clientY, left: viewportEl.scrollLeft, top: viewportEl.scrollTop, id: e.pointerId };
             if (viewportEl.setPointerCapture) viewportEl.setPointerCapture(e.pointerId);
-            viewportEl.classList.add('is-panning', 'user-select-none');
+            viewportEl.classList.add('is-panning');
+            setClasses(viewportEl, 'user-select-none', true);
             updateCursor();
         });
         viewportEl.addEventListener('pointermove', function(e) {
@@ -2747,7 +2806,8 @@
                 try { viewportEl.releasePointerCapture(pan.id); } catch (err) {}
             }
             pan = null;
-            viewportEl.classList.remove('is-panning', 'user-select-none');
+            viewportEl.classList.remove('is-panning');
+            setClasses(viewportEl, 'user-select-none', false);
             updateCursor();
         }
         viewportEl.addEventListener('pointerup', endPan);
@@ -2863,11 +2923,11 @@
         function showError() {
             setState('error');
             if (!loadingEl) return;
-            loadingEl.classList.remove('d-none');
-            loadingEl.innerHTML = '<div class="card text-center mx-auto" style="max-width: 28rem" data-pdf-role="error"><div class="card-body">' +
-                '<h5 class="card-title">Unable to display this document</h5>' +
-                '<p class="card-text">It may still be loading from storage, or it may be unavailable for a moment. Please try again.</p>' +
-                '<button type="button" class="btn btn-primary px-3 py-2" data-pdf-control="retry">Try again</button>' +
+            setClasses(loadingEl, 'd-none', false);
+            loadingEl.innerHTML = '<div class="' + cx('card text-center mx-auto') + '" style="max-width: 28rem" data-pdf-role="error"><div class="' + cx('card-body') + '">' +
+                '<h5 class="' + cx('card-title') + '">Unable to display this document</h5>' +
+                '<p class="' + cx('card-text') + '">It may still be loading from storage, or it may be unavailable for a moment. Please try again.</p>' +
+                '<button type="button" class="' + cx('btn btn-primary px-3 py-2') + '" data-pdf-control="retry">Try again</button>' +
                 '</div></div>';
             var retryBtn = loadingEl.querySelector('[data-pdf-control="retry"]');
             if (retryBtn) retryBtn.addEventListener('click', function() { start(); });
@@ -2977,8 +3037,8 @@
             setState('loading');
             firstRenderDone = false;
             if (loadingEl) {
-                loadingEl.classList.remove('d-none');
-                loadingEl.innerHTML = '<div class="spinner-border sm_green_color" aria-hidden="true"></div><div>Loading document... <span data-pdf-role="progress"></span></div>';
+                setClasses(loadingEl, 'd-none', false);
+                loadingEl.innerHTML = '<div class="' + cx('spinner-border sm_green_color') + '" aria-hidden="true"></div><div>Loading document... <span data-pdf-role="progress"></span></div>';
             }
 
             var loadingTask = pdfLib.getDocument({
@@ -3133,8 +3193,8 @@
         Array.prototype.forEach.call(row.children, function(group) {
             var classes = layout[group.getAttribute('data-pdf-group')];
             if (!classes) return;
-            group.classList.remove.apply(group.classList, LAYOUT_CLASSES);
-            group.classList.add.apply(group.classList, classes);
+            LAYOUT_CLASSES.forEach(function(c) { setClasses(group, c, false); });
+            classes.forEach(function(c) { setClasses(group, c, true); });
         });
         row.pdfLayout = name;
     }
@@ -3165,10 +3225,10 @@
         for (var i = 0; i < SIZES.length; i++) {
             var phone = SIZES[i][0] === 'xs' || SIZES[i][0] === 'xxs';
             // On phones "Page" goes, and a printed page number may wrap under the page box
-            if (word) word.classList.toggle('d-none', phone);
-            if (display) display.classList.toggle('flex-wrap', phone);
+            if (word) setClasses(word, 'd-none', phone);
+            if (display) setClasses(display, 'flex-wrap', phone);
             // On the smallest screens the tools (Adjust, Rotate, Cite, Text) may take two lines
-            if (tools) tools.classList.toggle('flex-wrap', SIZES[i][0] === 'xxs');
+            if (tools) setClasses(tools, 'flex-wrap', SIZES[i][0] === 'xxs');
             if (top) applyLayout(top, SIZES[i][1]);
             if (bottom) applyLayout(bottom, SIZES[i][2]);
             container.setAttribute('data-pdf-size', SIZES[i][0]);
@@ -3177,7 +3237,7 @@
         var sidebar = container.querySelector('[data-pdf-role="sidebar"]');
         if (sidebar) {
             var covers = container.clientWidth < SIDEBAR_BESIDE_MIN;
-            SIDEBAR_OVER.forEach(function(c) { sidebar.classList.toggle(c, covers); });
+            SIDEBAR_OVER.forEach(function(c) { setClasses(sidebar, c, covers); });
         }
         container.pdfSizedWidth = container.clientWidth;
     }
