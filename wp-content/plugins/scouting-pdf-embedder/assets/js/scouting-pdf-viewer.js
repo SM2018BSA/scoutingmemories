@@ -740,10 +740,11 @@
 
         function measurePage(p) {
             if (!p.page) {
-                // Not fetched yet: take the first page's size until its own is known
-                var first = pages[0];
-                var w = first && first.pageW ? first.pageW : 612;
-                var h = first && first.pageH ? first.pageH : 792;
+                // Not fetched yet: take the size of the nearest page that has been (sizeSources)
+                // until its own is known
+                var from = p.sizeFrom && p.sizeFrom.pageW ? p.sizeFrom : pages[0];
+                var w = from && from.pageW ? from.pageW : 612;
+                var h = from && from.pageH ? from.pageH : 792;
                 var turned = (p.rotation % 180) !== 0;
                 p.baseW = turned ? h : w;
                 p.baseH = turned ? w : h;
@@ -752,11 +753,39 @@
             var vp = getPageViewport(p.page, 1, p.rotation);
             p.baseW = vp.width;
             p.baseH = vp.height;
-            if (p.num === 1) {
-                var flat = getPageViewport(p.page, 1, 0);
-                p.pageW = flat.width;
-                p.pageH = flat.height;
+            var flat = getPageViewport(p.page, 1, 0);
+            p.pageW = flat.width;
+            p.pageH = flat.height;
+        }
+
+        // Which fetched page stands in for the size of each page that has not been fetched:
+        // the nearest one. A cover is often the odd one out (a wide wraparound cover on a
+        // book of upright pages), so the first page only stands in while no later page is known.
+        function sizeSources() {
+            var after = null;
+            var afterOf = [];
+            for (var i = pages.length - 1; i >= 0; i--) {
+                afterOf[i] = after;
+                if (pages[i].page) after = pages[i];
             }
+            var before = null;
+            pages.forEach(function(p, i) {
+                if (p.page) {
+                    before = p;
+                    return;
+                }
+                var next = afterOf[i];
+                if (!before || !next) p.sizeFrom = before || next;
+                else if (before.num === 1) p.sizeFrom = next;
+                else p.sizeFrom = (p.num - before.num <= next.num - p.num) ? before : next;
+            });
+        }
+
+        // What the fit depends on: the usual page width and the size of the row being read
+        function fitKey() {
+            return Math.round(typicalPageWidth()) + ':' + rowOf(currentPage).map(function(n) {
+                return Math.round(pages[n - 1].baseW) + 'x' + Math.round(pages[n - 1].baseH);
+            }).join('+');
         }
 
         // A page is fetched from the document when it is first needed (to draw it, its
@@ -768,17 +797,30 @@
                 p.loading = pdfDoc.getPage(p.num).then(function(proxy) {
                     p.loading = null;
                     p.page = proxy;
-                    var w = p.baseW;
-                    var h = p.baseH;
-                    measurePage(p);
-                    if (Math.abs(p.baseW - w) > 0.5 || Math.abs(p.baseH - h) > 0.5) {
-                        // Its real size differs from the guess: lay out again and keep the
-                        // page being read where it is on the screen
+                    // Its real size is known now, and with it a better guess for the pages
+                    // around it that are still to come
+                    var fitBefore = fitKey();
+                    var changed = false;
+                    sizeSources();
+                    pages.forEach(function(q) {
+                        var w = q.baseW;
+                        var h = q.baseH;
+                        measurePage(q);
+                        if (Math.abs(q.baseW - w) > 0.5 || Math.abs(q.baseH - h) > 0.5) changed = true;
+                    });
+                    if (changed) {
+                        // Lay out again and keep the page being read where it is on the screen
                         var anchor = pages[currentPage - 1].el;
                         var before = anchor.offsetTop - viewportEl.scrollTop;
                         if (spread) arrangePages();
                         layout();
-                        viewportEl.scrollTop = Math.max(0, anchor.offsetTop - before);
+                        if (fitMode && fitKey() !== fitBefore) {
+                            // The fit was worked out from a guess that turned out wrong
+                            applyFit();
+                            if (fitMode !== 'page') viewportEl.scrollTop = Math.max(0, anchor.offsetTop - before);
+                        } else {
+                            viewportEl.scrollTop = Math.max(0, anchor.offsetTop - before);
+                        }
                     }
                     return p;
                 }, function(err) {
@@ -790,6 +832,7 @@
         }
 
         function measureBase() {
+            sizeSources();
             pages.forEach(measurePage);
         }
 

@@ -435,6 +435,31 @@ test.describe('reading scans', () => {
         await expect.poll(() => currentPage(viewer)).toBe(4);
     });
 
+    test('Two-page view fits two upright pages side by side behind a wide cover', async ({ page }) => {
+        // Pages are fetched when first needed; until then their size is a guess. The guess must
+        // come from the pages around them, not from the cover, or every row is sized for two covers
+        const viewer = await openViewer(page, '/wide-cover/');
+        await goTo(viewer, 6);
+        await expect.poll(() => currentPage(viewer)).toBe(6);
+        await button(viewer, 'spread').click();
+        await expect(button(viewer, 'spread')).toHaveAttribute('aria-pressed', 'true');
+        const row = viewer.locator('[data-pdf-role="spread-row"]', { has: page.locator('[data-pdf-page="6"]') });
+        await expect(row.locator('[data-pdf-page]')).toHaveCount(2);
+        await expect.poll(async () => {
+            return viewer.evaluate((el) => {
+                const vp = el.querySelector('[data-pdf-role="viewport"]');
+                const area = vp.getBoundingClientRect();
+                const left = el.querySelector('[data-pdf-page="6"]').getBoundingClientRect();
+                const right = el.querySelector('[data-pdf-page="7"]').getBoundingClientRect();
+                return {
+                    bothInView: left.left >= area.left - 1 && right.right <= area.left + vp.clientWidth + 1,
+                    centered: Math.abs((left.left + right.right) / 2 - (area.left + vp.clientWidth / 2)) < 4,
+                    upright: left.height > left.width && right.height > right.width,
+                };
+            });
+        }).toEqual({ bothInView: true, centered: true, upright: true });
+    });
+
     test('Rotate turns only the current page', async ({ page }) => {
         const viewer = await openViewer(page, '/leaders-guide/');
         const landscape = (n) => viewer.locator(`[data-pdf-page="${n}"]`).evaluate((e) => e.offsetWidth > e.offsetHeight);

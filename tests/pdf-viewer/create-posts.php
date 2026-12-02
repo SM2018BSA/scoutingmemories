@@ -91,6 +91,9 @@ sm_test_post('xss-attempt', 'Script test', '[pdf-embedder url="' . $guide . '" t
     'meta_physical_description' => '&lt;b&gt;bold&lt;/b&gt;',
 ));
 
+// A book of upright pages behind a cover twice as wide
+sm_test_post('wide-cover', 'A book with a wide cover', '[pdf-embedder url="' . $uploads . '/wide-cover.pdf"]');
+
 // A PDF on "storage" that the browser can't load directly (its certificate isn't trusted by
 // the browser), so the viewer has to fall back to the site's stream endpoint
 sm_test_post('proxied', 'Proxied document', '[pdf-embedder url="https://pdf-proxy-test.example/fixtures/leaders-guide.pdf" title="Proxied guide"]');
