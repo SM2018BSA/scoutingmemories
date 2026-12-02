@@ -12,12 +12,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  * suggestions' query, which carries QUERY_MARK). WordPress looks at titles and content. Here
  * the posts whose PDFs hold the words (the text the OCR tool read, kept with each post) are
  * added to its list, and so are the posts whose indexing (state, council, lodge, camp) holds
- * the words, unless the visitor unticked "Also search the indexing" (the query variable
- * INDEXING_VAR is then 0). Paging, counts and the results template stay WordPress's own.
+ * the words. Paging, counts and the results template stay WordPress's own.
  *
- * While that box is ticked, the indexing the visitor picked in the search form (state, council,
- * lodge, camp, dates: PickedIndexing) is added to the search as well: only the memories that
- * carry it are listed.
+ * When the visitor ticked "Add the picked indexing to this search" (the query variable
+ * INDEXING_VAR is then 1), the indexing picked in the search form (state, council, lodge,
+ * camp, dates: PickedIndexing) is added to the search: only the memories that carry it are
+ * listed. The box starts unticked, so the picks play no part unless it is asked for.
  *
  * The words are the ones WordPress itself cuts the search into (its `search_terms`: common
  * words dropped, a "quoted phrase" kept whole), so every part of the search reads the typed
@@ -40,11 +40,11 @@ final class TextSearch {
 	/** A query carrying this mark is widened like the main search (the suggestions use it). */
 	public const QUERY_MARK = 'sm_text_search';
 
-	/** The query variable (and the tick box's name): 0 leaves the indexing out of the search. */
+	/** The query variable (and the tick box's name): 1 adds the picked indexing to the search. */
 	public const INDEXING_VAR = 'sm_indexing';
 
-	/** What the variable holds when the tick box is unticked. */
-	public const WITHOUT_INDEXING = '0';
+	/** What the variable holds when the tick box is ticked. */
+	public const WITH_PICKS = '1';
 
 	private IndexingMatcher $indexing;
 	private PdfText $pdf_text;
@@ -101,11 +101,9 @@ final class TextSearch {
 			return;
 		}
 
-		// The tick box starts ticked: the indexing is searched unless the variable says 0.
-		$with_indexing = self::WITHOUT_INDEXING !== (string) $query->get( self::INDEXING_VAR );
-		// The indexing picked in the search form is added to the search while the box is ticked.
-		$picks = $with_indexing ? $this->picked->of( $query ) : [];
-		$found = $this->find( $search, $type ? $type : 'any', $with_indexing, $picks );
+		// The indexing picked in the search form is added only when the visitor ticked the box for it.
+		$picks = self::WITH_PICKS === (string) $query->get( self::INDEXING_VAR ) ? $this->picked->of( $query ) : [];
+		$found = $this->find( $search, $type ? $type : 'any', $picks );
 		if ( ! $picks && ! $found['indexing'] && ! $found['pdf'] ) {
 			return; // nothing more than WordPress finds by itself: the search stays as it was
 		}
@@ -172,16 +170,15 @@ final class TextSearch {
 	}
 
 	/**
-	 * @param string          $search        The typed text.
-	 * @param string|string[] $type          Post type(s) of the search.
-	 * @param bool            $with_indexing The indexing is searched too.
-	 * @param array           $picks         The indexing picked in the search form (PickedIndexing::of()).
+	 * @param string          $search The typed text.
+	 * @param string|string[] $type   Post type(s) of the search.
+	 * @param array           $picks  The indexing picked in the search form (PickedIndexing::of()), when it is added.
 	 * @return array{own:int[],indexing:int[],pdf:int[],pdf_words:string[]} What WordPress's own search finds,
-	 *         what the indexing (when asked for) and the PDFs' text add, and the words looked for in the PDFs.
+	 *         what the indexing names and the PDFs' text add, and the words looked for in the PDFs.
 	 */
-	private function find( string $search, $type, bool $with_indexing, array $picks = [] ): array {
+	private function find( string $search, $type, array $picks = [] ): array {
 		$statuses  = current_user_can( 'read_private_posts' ) ? [ 'publish', 'private' ] : [ 'publish' ];
-		$cache_key = md5( (string) wp_json_encode( [ $search, $type, $statuses, $with_indexing, $picks ] ) ) . ':' . wp_cache_get_last_changed( 'posts' ) . ':' . wp_cache_get_last_changed( 'terms' );
+		$cache_key = md5( (string) wp_json_encode( [ $search, $type, $statuses, $picks ] ) ) . ':' . wp_cache_get_last_changed( 'posts' ) . ':' . wp_cache_get_last_changed( 'terms' );
 		$found     = wp_cache_get( $cache_key, self::CACHE_GROUP );
 		if ( is_array( $found ) ) {
 			return $found;
@@ -215,7 +212,7 @@ final class TextSearch {
 
 		$found = [
 			'own'       => array_map( 'intval', $own->posts ),
-			'indexing'  => ( $with_indexing && $words ) ? $this->indexing->posts_with( $words, $statuses ) : [],
+			'indexing'  => $words ? $this->indexing->posts_with( $words, $statuses ) : [],
 			'pdf'       => $this->pdfs->posts_with( $pdf_words, $statuses ),
 			'pdf_words' => $pdf_words,
 		];

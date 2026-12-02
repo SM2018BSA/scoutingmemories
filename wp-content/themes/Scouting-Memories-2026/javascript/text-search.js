@@ -88,8 +88,10 @@ async function suggest(address, words, withIndexing, picks) {
 	url.searchParams.set('subtype', 'post');
 	url.searchParams.set('per_page', String(SUGGESTIONS));
 	url.searchParams.set('sm_suggest', '1');
-	// The indexing is searched unless the address says 0.
-	url.searchParams.set('sm_indexing', withIndexing ? '1' : '0');
+	// The picked indexing is added only while the box is ticked.
+	if (withIndexing) {
+		url.searchParams.set('sm_indexing', '1');
+	}
 	for (const [name, value] of Object.entries(picks)) {
 		url.searchParams.set(name, value);
 	}
@@ -168,7 +170,7 @@ function makeBox(form, field) {
 			suggest(
 				address,
 				words.trim(),
-				!indexing || indexing.checked,
+				!!indexing && indexing.checked,
 				picks.fields()
 			)
 				.then((found) => {
@@ -253,37 +255,21 @@ function makeBox(form, field) {
 		}
 	});
 
-	// The tick box changes what is searched: the suggestions for the typed words are asked for again.
-	if (indexing) {
-		// The hidden field says "unticked" for the box (a browser sends nothing for an unticked box).
-		// While the box is ticked it is switched off, so the address carries the choice once, not twice.
-		const unticked = form.querySelector(
-			'input[type="hidden"][name="sm_indexing"]'
-		);
-		const sayOnce = () => {
-			if (unticked) {
-				unticked.disabled = indexing.checked;
-			}
-		};
-		sayOnce();
-		indexing.addEventListener('change', sayOnce);
-
-		indexing.addEventListener('change', () => {
-			box.clearOptions();
-			if (typed.trim().length >= MIN_LETTERS) {
-				box.focus();
-				box.setTextboxValue(typed);
-				box.load(typed);
-			}
-		});
-	}
-
 	// The indexing picked in the search form travels with the search. When it changes, the list
 	// of suggestions is out of date: it is emptied now and asked for again when the visitor comes
 	// back to the box (not at once: the cursor is in the search form at that moment).
-	picks = watchPicks(form, indexing, () => {
-		stale = true;
+	// Ticking or unticking the box is different: the visitor is at the text search, so the
+	// suggestions for the words already typed are asked for again at once. Nothing is asked
+	// for while no words are typed: filling the cloud is not a search.
+	picks = watchPicks(form, indexing, (byTickBox) => {
 		box.clearOptions();
+		if (byTickBox && typed.trim().length >= MIN_LETTERS) {
+			box.focus();
+			box.setTextboxValue(typed);
+			box.load(typed);
+			return;
+		}
+		stale = true;
 	});
 	box.on('focus', () => {
 		if (stale && typed.trim().length >= MIN_LETTERS) {

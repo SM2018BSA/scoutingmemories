@@ -104,8 +104,8 @@ final class PickedIndexing {
 	}
 
 	/**
-	 * The picks in words a visitor reads, one entry per kind: "State: California, New York".
-	 * Plain text: the caller escapes it.
+	 * The picks in words a visitor reads, one entry per pick, for the keyword cloud:
+	 * "State: California", "State: New York". Plain text: the caller escapes it.
 	 *
 	 * @param array<string,string> $picks From of().
 	 * @return string[]
@@ -116,15 +116,11 @@ final class PickedIndexing {
 			if ( empty( $picks[ $var ] ) ) {
 				continue;
 			}
-			$names = [];
 			foreach ( explode( ',', $picks[ $var ] ) as $term_name ) {
 				$name = $this->names->name_of( trim( $term_name ), $taxonomy );
 				if ( '' !== $name ) {
-					$names[] = $name;
+					$labels[] = $word . ': ' . $name;
 				}
-			}
-			if ( $names ) {
-				$labels[] = $word . ': ' . implode( ', ', $names );
 			}
 		}
 		if ( isset( $picks['sm_start_date'], $picks['sm_end_date'] ) ) {

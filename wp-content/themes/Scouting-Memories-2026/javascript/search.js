@@ -86,7 +86,10 @@ function makeList(select, maxItems) {
 		dropdownClass: LOOK.dropdown,
 		dropdownContentClass: LOOK.dropdownContent,
 		optionClass: LOOK.option,
-		itemClass: LOOK.item,
+		// "item" is not a style: Tom Select finds a picked choice's place among the others by that
+		// name (it is written into the library, whatever class list is given here). Without it,
+		// the x on any choice took the FIRST picked choice out of what the form sends.
+		itemClass: `item ${LOOK.item}`,
 		controlInput: `<input type="text" autocomplete="off" size="1" class="${LOOK.input}" />`,
 		render: {
 			option: (data, escape) => `<div>${escape(data.text)}</div>`,

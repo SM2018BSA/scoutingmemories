@@ -43,11 +43,11 @@ final class Suggestions {
 	public function search_like_the_results_page( $query_args, $request ) {
 		if ( $request->get_param( self::REQUEST_MARK ) ) {
 			$query_args[ TextSearch::QUERY_MARK ] = true;
-			// The "Also search the indexing" tick box, when it is unticked.
-			if ( TextSearch::WITHOUT_INDEXING === (string) $request->get_param( TextSearch::INDEXING_VAR ) ) {
-				$query_args[ TextSearch::INDEXING_VAR ] = TextSearch::WITHOUT_INDEXING;
+			// The "Add the picked indexing" tick box, when it is ticked ...
+			if ( TextSearch::WITH_PICKS === (string) $request->get_param( TextSearch::INDEXING_VAR ) ) {
+				$query_args[ TextSearch::INDEXING_VAR ] = TextSearch::WITH_PICKS;
 			}
-			// The indexing picked in the search form, added to the search.
+			// ... and the indexing picked in the search form, which it adds to the search.
 			foreach ( array_keys( PickedIndexing::VARS ) as $var ) {
 				$value = $request->get_param( $var );
 				if ( is_string( $value ) && '' !== $value ) {

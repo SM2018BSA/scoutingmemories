@@ -2,19 +2,22 @@
  * The indexing picked in the memory search form (state, council, lodge, camp, dates), handed to
  * the text search box above it.
  *
- * One job: keep the text search form in step with those picks. While its "Add the indexing"
- * box is ticked, every pick is copied into the text search form as a hidden field (so it
- * travels with the search) and named in the line "Added to this search: State: California".
+ * One job: keep the text search form in step with those picks. Nothing happens while its
+ * "Add the picked indexing" box is unticked (how it starts): the search form below works on its
+ * own. Once the box is ticked, every pick shows above the search field as a tag (the keyword
+ * cloud) and is copied into the text search form as a hidden field, so it travels with the
+ * search. Filling the cloud searches nothing: the picks are used when words are typed.
  *
  * The picks are read from the form's own lists and date fields, which is what that form sends
  * too. On the search page there is no such form: the picks came with the address, the server
- * printed the hidden fields and the line, and here they are only switched off and on with the
+ * printed the hidden fields and the tags, and here they are only switched off and on with the
  * tick box.
  *
- * The text search form carries the three places this fills:
+ * The text search form carries the places this fills:
  *   [data-picked-fields]  holds the hidden fields
- *   [data-picked-line]    the line, hidden while nothing is picked
- *   [data-picked-text]    the words in it
+ *   [data-picked-line]    the cloud's row, hidden while the box is unticked
+ *   [data-picked-cloud]   the list of tags; its data-tag-class is one tag's class list
+ *   [data-picked-empty]   the words shown while the box is ticked and nothing is picked
  */
 
 /* Each list: the hidden field's name, the id of its <select>, what a visitor reads for it. */
@@ -26,17 +29,16 @@ const LISTS = [
 ];
 
 const HIDDEN = 'hidden';
-const BETWEEN = ' · ';
 
 /**
  * What is picked in the memory search form right now.
  *
  * @param {HTMLFormElement} source The memory search form.
- * @return {{fields: Object, labels: string[]}} Hidden field name => value, and the words to show.
+ * @return {{fields: Object, tags: string[]}} Hidden field name => value, and one tag per pick.
  */
 function read(source) {
 	const fields = {};
-	const labels = [];
+	const tags = [];
 	for (const [name, id, word] of LISTS) {
 		const list = source.querySelector(`#${id}`);
 		const chosen = list
@@ -44,8 +46,8 @@ function read(source) {
 			: [];
 		if (chosen.length) {
 			fields[name] = chosen.map((option) => option.value).join(',');
-			labels.push(
-				`${word}: ${chosen.map((option) => option.textContent.trim()).join(', ')}`
+			chosen.forEach((option) =>
+				tags.push(`${word}: ${option.textContent.trim()}`)
 			);
 		}
 	}
@@ -60,30 +62,33 @@ function read(source) {
 		const years = [start.value.trim(), end.value.trim()];
 		if (years.every((year) => /^\d{4}$/.test(year))) {
 			[fields.sm_start_date, fields.sm_end_date] = years;
-			labels.push(`Dates: ${years[0]} to ${years[1]}`);
+			tags.push(`Dates: ${years[0]} to ${years[1]}`);
 		}
 	}
-	return { fields, labels };
+	return { fields, tags };
 }
 
 /**
  * Keeps the text search form in step with the picks.
  *
  * @param {HTMLFormElement}       form    The text search form.
- * @param {HTMLInputElement|null} tickBox Its "Add the indexing" box.
- * @param {Function}              changed Called when what is added to the search has changed.
+ * @param {HTMLInputElement|null} tickBox Its "Add the picked indexing" box.
+ * @param {Function}              changed Called when what is added to the search has changed;
+ *                                        its argument is true when the tick box did it.
  * @return {{fields: Function, sync: Function}} fields(): the picks to send now; sync(): bring the form up to date.
  */
 export default function watchPicks(form, tickBox, changed) {
 	const source = document.querySelector('form[x-data="memorySearch"]');
 	const holder = form.querySelector('[data-picked-fields]');
 	const line = form.querySelector('[data-picked-line]');
-	const text = form.querySelector('[data-picked-text]');
-	if (!holder || !line || !text) {
+	const cloud = form.querySelector('[data-picked-cloud]');
+	const empty = form.querySelector('[data-picked-empty]');
+	if (!holder || !line || !cloud) {
 		return { fields: () => ({}), sync: () => {} };
 	}
 
-	const ticked = () => !tickBox || tickBox.checked;
+	// Unticked, or no box at all: nothing is added.
+	const ticked = () => !!tickBox && tickBox.checked;
 
 	/* The picks to send now: from the form below, or (search page) from the fields the server printed. */
 	const fields = () => {
@@ -103,9 +108,9 @@ export default function watchPicks(form, tickBox, changed) {
 
 	let last = JSON.stringify(fields());
 
-	const sync = () => {
+	const sync = (event) => {
 		if (source) {
-			const now = ticked() ? read(source) : { fields: {}, labels: [] };
+			const now = ticked() ? read(source) : { fields: {}, tags: [] };
 			holder.replaceChildren(
 				...Object.entries(now.fields).map(([name, value]) => {
 					const input = document.createElement('input');
@@ -115,8 +120,18 @@ export default function watchPicks(form, tickBox, changed) {
 					return input;
 				})
 			);
-			text.textContent = now.labels.join(BETWEEN);
-			line.classList.toggle(HIDDEN, now.labels.length === 0);
+			cloud.replaceChildren(
+				...now.tags.map((words) => {
+					const tag = document.createElement('li');
+					tag.className = cloud.dataset.tagClass || '';
+					tag.textContent = words;
+					return tag;
+				})
+			);
+			if (empty) {
+				empty.classList.toggle(HIDDEN, now.tags.length > 0);
+			}
+			line.classList.toggle(HIDDEN, !ticked());
 		} else {
 			// A switched-off field is not sent.
 			holder.querySelectorAll('input').forEach((input) => {
@@ -131,7 +146,7 @@ export default function watchPicks(form, tickBox, changed) {
 		const now = JSON.stringify(fields());
 		if (now !== last) {
 			last = now;
-			changed();
+			changed(!!event && event.target === tickBox);
 		}
 	};
 
