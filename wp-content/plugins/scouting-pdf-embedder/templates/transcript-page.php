@@ -45,6 +45,10 @@ $turn = function ($to, $label) use ($post, $document) {
         }
         ?>
         <a class="btn btn-outline-secondary px-3 py-2" href="<?php echo esc_attr(Scouting_PDF_Transcript::page_hash($document['viewer'], $page)); ?>">Show this page in the viewer</a>
+        <?php if (trim($text) !== '') : ?>
+            <?php /* Out of sight until the script finds that this browser can speak */ ?>
+            <button type="button" hidden class="btn btn-outline-secondary px-3 py-2" data-pdf-text-speak aria-pressed="false"><i class="bi bi-volume-up fs-5 lh-1" aria-hidden="true"></i> <span data-pdf-text-speak-label>Read aloud</span></button>
+        <?php endif; ?>
         <span class="text-muted"><?php echo esc_html(sprintf('Text page %d of %d', (int) $at + 1, count($numbers))); ?></span>
     </nav>
 </div>

@@ -77,7 +77,7 @@ of that. He checks the page source. Anything that is not a Tailwind utility clas
   all of them are on the part. Names the script switches on and off over other classes end with
   `!`, as Bootstrap's helpers were `!important`. A helper whose name is the same in Tailwind
   (`gap-2`, `mb-0`) is listed too, because Tailwind only builds classes it can read there.
-- `ViewerIcons.php` draws the twenty Bootstrap Icons the viewer uses as inline SVGs.
+- `ViewerIcons.php` draws the twenty-one Bootstrap Icons the viewer uses as inline SVGs.
 - A button that is switched on is styled with `aria-pressed:`, the open tab of the page list
   with `aria-selected:`; Bootstrap's tooltips are the browser's own `title` hints; the Cite and
   Text windows open without Bootstrap's script (the plugin's own fallback).

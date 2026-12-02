@@ -59,6 +59,12 @@ final class ViewerClasses {
 	/** A box a person types in (was: form-control). */
 	private const FIELD = 'block w-full appearance-none rounded-md border border-line bg-white bg-clip-padding px-3 text-base leading-normal font-normal text-ink focus:border-[#86b7fe] focus:ring-4 focus:ring-blue/25 focus:outline-0';
 
+	/**
+	 * A tab of the page list, without the room at its sides (was: nav-link). The plugin's script
+	 * marks the open one aria-selected.
+	 */
+	private const TAB = '-mb-px block flex-auto cursor-pointer rounded-t-md border border-transparent bg-transparent py-2 text-center text-base leading-normal text-brand no-underline transition-colors duration-150 hover:border-[#e9ecef] hover:border-b-line hover:text-brand-dark focus-visible:ring-4 focus-visible:ring-brand/25 focus-visible:outline-0 aria-selected:border-line aria-selected:border-b-white aria-selected:bg-white aria-selected:text-black';
+
 	/** A soft shadow under a window or a message (was: shadow). */
 	private const SHADOW = 'shadow-[0_.5rem_1rem_rgb(0_0_0/.15)]';
 
@@ -100,8 +106,10 @@ final class ViewerClasses {
 
 		// --- The page list beside the pages ----------------------------------------
 		'nav nav-tabs nav-fill flex-nowrap' => 'flex list-none flex-nowrap border-b border-line',
-		// A tab; the script marks the open one aria-selected.
-		'nav-link'                          => '-mb-px block flex-auto cursor-pointer rounded-t-md border border-transparent bg-transparent px-4 py-2 text-center text-base leading-normal text-brand no-underline transition-colors duration-150 hover:border-[#e9ecef] hover:border-b-line hover:text-brand-dark focus-visible:ring-4 focus-visible:ring-brand/25 focus-visible:outline-0 aria-selected:border-line aria-selected:border-b-white aria-selected:bg-white aria-selected:text-black',
+		// A tab. The viewer's tabs have less room at their sides (px-2), so three of them and the
+		// X fit the page list of a document with a table of contents.
+		'nav-link px-2'                     => self::TAB . ' px-2',
+		'nav-link'                          => self::TAB . ' px-4',
 		'sticky-top'                        => 'sticky top-0 z-[1020]',
 
 		// --- The Adjust bar and other form parts -----------------------------------
@@ -142,6 +150,9 @@ final class ViewerClasses {
 		'toast-body'      => 'p-3 break-words',
 
 		// --- While a document loads, or a page is being read ------------------------
+		// On a sheet whose picture is still to be drawn: the same circle in pale grey, so a
+		// screenful of waiting sheets looks quiet.
+		'spinner-border text-secondary opacity-25' => 'inline-block size-8 shrink-0 animate-spin rounded-full border-4 border-grey/25 border-r-transparent align-[-.125em] [animation-duration:.75s]',
 		'spinner-border sm_green_color' => 'inline-block size-8 shrink-0 animate-spin rounded-full border-4 border-brand border-r-transparent align-[-.125em] [animation-duration:.75s]',
 
 		// --- The box drawn while clipping part of a page ----------------------------
@@ -203,6 +214,7 @@ final class ViewerClasses {
 		'fw-bold'                => 'font-bold',
 		'fw-semibold'            => 'font-semibold',
 		'small'                  => 'text-[.875em]',
+		'lh-1'                   => 'leading-none',
 		'user-select-none'       => 'select-none',
 		'user-select-all'        => 'select-all',
 		'pe-none'                => 'pointer-events-none',
@@ -262,10 +274,11 @@ final class ViewerClasses {
 
 	/**
 	 * "Text of this document", under the pages: its headings in the site's heading font, the
-	 * text itself at reading size. Its Previous page / Next page links are plain grey buttons that
-	 * fill with grey: they sit outside the viewer, where the plugin stylesheet's green never reached.
+	 * text itself at reading size. Its Previous page / Next page links and its Read aloud button
+	 * are plain grey buttons that fill with grey (Read aloud stays filled while it is reading):
+	 * they sit outside the viewer, where the plugin stylesheet's green never reached.
 	 */
-	private const TEXT = 'not-prose text-base leading-normal font-normal text-ink [:where(&)_h3]:mt-0 [:where(&)_h3]:mb-2 [:where(&)_h3]:font-slab [:where(&)_h3]:text-[calc(1.3rem+.6vw)] [:where(&)_h3]:leading-[1.2] [:where(&)_h3]:font-medium xl:[:where(&)_h3]:text-[1.75rem] [&_nav>a]:text-grey [&_nav>a:active]:border-grey [&_nav>a:active]:bg-grey [&_nav>a:focus-visible]:border-grey [&_nav>a:focus-visible]:bg-grey [&_nav>a:focus-visible]:ring-grey/50 [&_nav>a:hover]:border-grey [&_nav>a:hover]:bg-grey ' . self::PLAIN_PARTS;
+	private const TEXT = 'not-prose text-base leading-normal font-normal text-ink [:where(&)_h3]:mt-0 [:where(&)_h3]:mb-2 [:where(&)_h3]:font-slab [:where(&)_h3]:text-[calc(1.3rem+.6vw)] [:where(&)_h3]:leading-[1.2] [:where(&)_h3]:font-medium xl:[:where(&)_h3]:text-[1.75rem] [&_nav>:is(a,button)]:text-grey [&_nav>:is(a,button):active]:border-grey [&_nav>:is(a,button):active]:bg-grey [&_nav>:is(a,button):focus-visible]:border-grey [&_nav>:is(a,button):focus-visible]:bg-grey [&_nav>:is(a,button):focus-visible]:ring-grey/50 [&_nav>:is(a,button):hover]:border-grey [&_nav>:is(a,button):hover]:bg-grey [&_nav>button[aria-pressed=true]]:border-grey [&_nav>button[aria-pressed=true]]:bg-grey [&_nav>button[aria-pressed=true]]:text-white ' . self::PLAIN_PARTS;
 
 	/** Extra classes for a part the plugin marks: mark name => classes. */
 	private const MARKED = [

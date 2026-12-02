@@ -144,6 +144,20 @@ test('the page list, the Adjust bar and the Cite window are dressed too', async 
 	expect(await style(firstPage.locator('span').first(), 'borderTopColor')).toBe(SITE_GREEN);
 	expect(await style(firstPage.locator('span').first(), 'borderTopWidth')).toBe('2px');
 	expect(await bootstrapNamesIn(list), 'Bootstrap names in the page list').toEqual([]);
+	// Every tab and the X are whole, on one line, inside the list (also with a Contents tab).
+	const tabs = await list.evaluate((el) => {
+		const box = el.getBoundingClientRect();
+		const parts = [...el.querySelectorAll('[data-pdf-tab], [data-pdf-control="sidebar-close"]')].filter((part) => !part.hidden);
+		return { inside: parts.every((part) => { const r = part.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.left + el.clientWidth + 1; }), sideways: el.scrollWidth - el.clientWidth };
+	});
+	expect(tabs).toEqual({ inside: true, sideways: 0 });
+	// A sheet that is not drawn yet shows a pale grey turning circle in its middle.
+	const circle = viewer.locator('[data-pdf-page]:not(:has(canvas)) [data-pdf-role="page-loading"] > div').first();
+	if (await circle.count()) {
+		expect(await style(circle, 'borderTopColor')).not.toBe(SITE_GREEN);
+		expect(await style(circle, 'borderTopWidth')).toBe('4px');
+		expect(await style(circle, 'animationName')).not.toBe('none');
+	}
 	await list.locator('[data-pdf-control="sidebar-close"]').click();
 	await expect(list).toBeHidden();
 
@@ -201,6 +215,25 @@ test('Read text shows the text under the pages, one page at a time', async ({ pa
 		await expect(piece).not.toHaveAttribute('data-pdf-text-page', first);
 		await expect(text.getByRole('link', { name: 'Previous page' })).toBeVisible();
 		expect(await bootstrapNamesIn(text), 'Bootstrap names in the next page of text').toEqual([]);
+	}
+
+	// Read aloud: a grey button with a speaker picture, like the other buttons under the text.
+	const aloud = text.locator('[data-pdf-text-speak]');
+	if (await aloud.count() && await aloud.isVisible()) {
+		await expect(aloud).toHaveText('Read aloud');
+		expect(await style(aloud, 'borderTopColor')).toBe(GREY);
+		expect(await style(aloud, 'color')).toBe(GREY);
+		await expect(aloud.locator('svg')).toHaveCount(1);
+	}
+
+	// The text turns with the page being read in the viewer.
+	const shown = await piece.getAttribute('data-pdf-text-page');
+	const total = Number(await viewer.locator('[data-pdf-control="total-pages"]').textContent());
+	const other = Number(shown) < total ? Number(shown) + 1 : Number(shown) - 1;
+	if (other >= 1 && other !== Number(shown)) {
+		await viewer.evaluate((el, n) => el.scoutingPdf.goToPage(n), other);
+		await expect(piece).not.toHaveAttribute('data-pdf-text-page', shown);
+		expect(await bootstrapNamesIn(text), 'Bootstrap names in the text after the page turned').toEqual([]);
 	}
 
 	// Pressing the button again puts the text away.

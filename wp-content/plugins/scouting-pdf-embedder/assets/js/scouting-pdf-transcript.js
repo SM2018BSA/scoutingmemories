@@ -1,7 +1,8 @@
 /* "Text of this document": out of sight until the reader presses Read text in the viewer,
    then one page of text at a time. htmx (open source) fetches a page and swaps it in; this
-   file is the glue: the Read text button, and links from the site search (#page=7&find=word)
-   that open that page's text with the word marked. */
+   file is the glue: the Read text button, the text turning with the page being read in the
+   viewer, links from the site search (#page=7&find=word) that open that page's text with the
+   word marked, and Read aloud (the browser's own voice reads the page of text shown). */
 (function () {
     'use strict';
 
@@ -29,6 +30,9 @@
     }
 
     function setOpen(section, open) {
+        if (!open) {
+            stopSpeaking(section);
+        }
         section.hidden = !open;
         var button = buttonFor(section);
         if (button) {
@@ -99,6 +103,156 @@
             section.scrollIntoView({ block: 'start', behavior: 'smooth' });
         });
     });
+
+    // While the text is open it turns with the page being read in the viewer (the viewer
+    // sends 'scouting-pdf:page'). Leafing quickly through a document asks for the last page
+    // only, and never for two pages at once.
+    function follow(section, page) {
+        section.pdfTextWanted = page;
+        window.clearTimeout(section.pdfTextTimer);
+        section.pdfTextTimer = window.setTimeout(function turn() {
+            var wanted = section.pdfTextWanted;
+            if (section.hidden || section.pdfTextTurning || wanted === section.pdfTextAsked) {
+                return;
+            }
+            section.pdfTextAsked = wanted;
+            section.pdfTextTurning = true;
+            var done = function () {
+                section.pdfTextTurning = false;
+                if (section.pdfTextWanted !== wanted) {
+                    turn();
+                }
+            };
+            load(section, wanted).then(done, done);
+        }, 250);
+    }
+
+    document.addEventListener('scouting-pdf:page', function (event) {
+        var detail = event.detail || {};
+        var page = parseInt(detail.page, 10);
+        var section = sectionFor('data-pdf-text-viewer', detail.index);
+        if (section && page && !section.hidden) {
+            follow(section, page);
+        }
+    });
+
+    // ---- Read aloud -----------------------------------------------------------------
+    // The browser's own voice (the Web Speech API) reads the page of text shown. Nothing
+    // is sent anywhere. Browsers without a voice never show the button.
+    var voice = window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
+    var speakingButton = null;
+
+    function showSpeakButtons(root) {
+        Array.prototype.forEach.call(root.querySelectorAll('[data-pdf-text-speak]'), function (button) {
+            button.hidden = !voice;
+        });
+    }
+
+    function setSpeaking(button, on) {
+        button.setAttribute('aria-pressed', on ? 'true' : 'false');
+        button.classList.toggle('active', on);
+        var label = button.querySelector('[data-pdf-text-speak-label]');
+        if (label) {
+            label.textContent = on ? 'Stop reading' : 'Read aloud';
+        }
+    }
+
+    // Stop reading; given a section, only when it is that section's text being read
+    function stopSpeaking(section) {
+        if (!voice || !speakingButton || (section && !section.contains(speakingButton))) {
+            return;
+        }
+        var button = speakingButton;
+        speakingButton = null;
+        setSpeaking(button, false);
+        voice.cancel();
+    }
+
+    // The text as the pieces the voice is given: sentences, kept short, because some browsers
+    // go quiet in the middle of a long piece. A line that ends in a hyphen is joined to the next.
+    function spokenPieces(text) {
+        var plain = String(text || '').replace(/-\n(?=[a-z])/g, '').replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim();
+        var sentences = plain.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) || [];
+        var pieces = [];
+        var current = '';
+        sentences.forEach(function (sentence) {
+            sentence = sentence.trim();
+            while (sentence.length > 220) {
+                var cut = sentence.lastIndexOf(' ', 220);
+                cut = cut > 60 ? cut : 220;
+                if (current) {
+                    pieces.push(current);
+                    current = '';
+                }
+                pieces.push(sentence.slice(0, cut));
+                sentence = sentence.slice(cut).trim();
+            }
+            if (current && (current + ' ' + sentence).length > 220) {
+                pieces.push(current);
+                current = '';
+            }
+            current = current ? current + ' ' + sentence : sentence;
+        });
+        if (current) {
+            pieces.push(current);
+        }
+        return pieces;
+    }
+
+    function readAloud(button) {
+        var section = button.closest('[data-pdf-text]');
+        var body = section ? section.querySelector('[data-pdf-text-body]') : null;
+        var pieces = body ? spokenPieces(body.innerText || body.textContent) : [];
+        stopSpeaking();
+        if (!pieces.length) {
+            return;
+        }
+        speakingButton = button;
+        setSpeaking(button, true);
+        pieces.forEach(function (piece, at) {
+            var saying = new window.SpeechSynthesisUtterance(piece);
+            saying.lang = document.documentElement.lang || 'en-US';
+            if (at === pieces.length - 1) {
+                // The last piece is said (or the voice gave up): the button is Read aloud again
+                saying.onend = saying.onerror = function () {
+                    if (speakingButton === button) {
+                        speakingButton = null;
+                        setSpeaking(button, false);
+                    }
+                };
+            }
+            voice.speak(saying);
+        });
+    }
+
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest && event.target.closest('[data-pdf-text-speak]');
+        if (!button || !voice) {
+            return;
+        }
+        if (speakingButton === button) {
+            stopSpeaking();
+        } else {
+            readAloud(button);
+        }
+    });
+    // Another page of text is coming in: stop reading the one that leaves, and show the
+    // button of the one that arrives
+    document.addEventListener('htmx:beforeSwap', function (event) {
+        var section = event.target && event.target.closest ? event.target.closest('[data-pdf-text]') : null;
+        if (section) {
+            stopSpeaking(section);
+        }
+    });
+    document.addEventListener('htmx:afterSwap', function (event) {
+        if (event.target && event.target.querySelectorAll) {
+            showSpeakButtons(event.target);
+        }
+    });
+    window.addEventListener('pagehide', function () {
+        stopSpeaking();
+    });
+    showSpeakButtons(document);
 
     // #page=7&find=word (a search result) or #pdf2-page=7&find=word
     function followLink() {
