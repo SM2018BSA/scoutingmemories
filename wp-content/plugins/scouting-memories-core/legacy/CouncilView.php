@@ -188,7 +188,8 @@ function search_councils()
 
     $results = implode($results);
 
-    $result['state'] = $results;
+    // Each council's line also carries how many memories it holds (Search\CountedOptions).
+    $result['state'] = apply_filters('sm_core_indexing_options', $results, 'council');
 
 
     // Check if action was fired via Ajax call. If yes, JS code will be triggered, else the user is redirected to the post page
@@ -294,7 +295,8 @@ function search_merged_councils()
 
     $results = implode($results);
 
-    $result['state'] = $results;
+    // Each council's line also carries how many memories it holds (Search\CountedOptions).
+    $result['state'] = apply_filters('sm_core_indexing_options', $results, 'council');
 
 //$result['state'] = $_REQUEST['selected_councils'];
 

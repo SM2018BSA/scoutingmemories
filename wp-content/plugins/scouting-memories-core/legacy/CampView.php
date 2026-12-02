@@ -142,7 +142,8 @@ function search_camps() {
 
 	$results = implode($results);
 
-	$result['state'] = $results;
+	// Each camp's line also carries how many memories it holds (Search\CountedOptions).
+	$result['state'] = apply_filters( 'sm_core_indexing_options', $results, 'camp' );
 //$result['state'] = $selected_councils;
 
 

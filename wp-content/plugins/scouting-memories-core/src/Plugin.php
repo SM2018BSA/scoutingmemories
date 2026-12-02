@@ -112,6 +112,9 @@ final class Plugin {
 		$covers = new Search\CoverPicture();
 		$covers->register();
 		( new Search\Suggestions( $covers, $indexing_line ) )->register();
+		// The search form's lists of states, councils, lodges and camps: each line carries how
+		// many memories it holds.
+		( new Search\CountedOptions( new Search\IndexingCounts() ) )->register();
 		// Each answer to the box is worked out once and kept for every visitor until something
 		// searched changes, and may be used again for a few minutes without asking.
 		( new Search\SavedSuggestions() )->register();

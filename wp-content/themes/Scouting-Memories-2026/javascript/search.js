@@ -34,7 +34,21 @@ const LOOK = {
 	remove: 'order-first mr-1 inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center font-bold text-black/40 hover:text-ink',
 	// "No results found".
 	empty: 'px-1.5 py-1.5 text-base leading-normal text-grey',
+	// How many memories a choice holds, after its name: "(12)", quieter than the name.
+	count: 'ms-1 text-ink/75 [.active_&]:text-white/80',
 };
+
+/**
+ * How many memories a choice holds, as the server said it (data-count on its <option>), or ''
+ * when it said nothing. A choice read from the page keeps its <option> as $option.
+ *
+ * @param {Object} data One choice of a Tom Select box.
+ * @return {string} The number, or ''.
+ */
+function countOf(data) {
+	const count = data.count ?? (data.$option ? data.$option.dataset.count : undefined);
+	return count === undefined || count === null || count === '' ? '' : String(count);
+}
 
 /* The original <select> stays in the form (it is what gets sent) but is not shown. */
 const HIDDEN_SELECT = 'sr-only';
@@ -92,7 +106,11 @@ function makeList(select, maxItems) {
 		itemClass: `item ${LOOK.item}`,
 		controlInput: `<input type="text" autocomplete="off" size="1" class="${LOOK.input}" />`,
 		render: {
-			option: (data, escape) => `<div>${escape(data.text)}</div>`,
+			// The name, then how many memories it holds. The picked choice (item) is the name alone.
+			option: (data, escape) => {
+				const count = countOf(data);
+				return `<div>${escape(data.text)}${count === '' ? '' : ` <span class="${LOOK.count}">(${escape(count)})</span>`}</div>`;
+			},
 			item: (data, escape) => `<div><span>${escape(data.text)}</span></div>`,
 			no_results: () => `<div class="${LOOK.empty}">No results found</div>`,
 		},
@@ -125,7 +143,7 @@ function optionsFrom(html) {
 	holder.innerHTML = html || '';
 	const seen = new Set();
 	return [...holder.options]
-		.map((option) => ({ value: option.value, text: option.textContent.trim() }))
+		.map((option) => ({ value: option.value, text: option.textContent.trim(), count: option.dataset.count ?? '' }))
 		.sort((a, b) => (a.text > b.text ? 1 : -1))
 		.filter((option) => {
 			if (option.value === '' || seen.has(option.value)) {

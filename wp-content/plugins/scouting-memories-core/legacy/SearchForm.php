@@ -123,7 +123,8 @@ class SearchForm
         // without one - the old Bootstrap theme - the legacy markup below renders.
         $override = locate_template('template-parts/search/search-form.php');
         if ($override) {
-            $smem_states_options = (new View(2300))->show_view();
+            // Each state's line also carries how many memories it holds (Search\CountedOptions).
+            $smem_states_options = apply_filters('sm_core_indexing_options', (new View(2300))->show_view(), 'state');
             ob_start();
             include $override;
             return ob_get_clean();
@@ -140,7 +141,8 @@ class SearchForm
         // Theme override, as in show_form().
         $override = locate_template('template-parts/search/search-form2.php');
         if ($override) {
-            $smem_states_options = (new View(2300))->show_view();
+            // Each state's line also carries how many memories it holds (Search\CountedOptions).
+            $smem_states_options = apply_filters('sm_core_indexing_options', (new View(2300))->show_view(), 'state');
             ob_start();
             include $override;
             return ob_get_clean();
@@ -159,7 +161,8 @@ class SearchForm
         // Theme override, as in show_form().
         $override = locate_template('template-parts/search/category-form.php');
         if ($override) {
-            $smem_states_options = (new View(2300))->show_view();
+            // Each state's line also carries how many memories it holds (Search\CountedOptions).
+            $smem_states_options = apply_filters('sm_core_indexing_options', (new View(2300))->show_view(), 'state');
             $smem_category       = $category;
             ob_start();
             include $override;

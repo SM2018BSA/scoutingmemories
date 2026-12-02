@@ -152,7 +152,8 @@ class LodgeView extends View {
 
 		$results = implode( $results );
 
-		$result['state'] = $results;
+		// Each lodge's line also carries how many memories it holds (Search\CountedOptions).
+		$result['state'] = apply_filters( 'sm_core_indexing_options', $results, 'lodge' );
 		//$result['state'] = $_REQUEST['selected_councils'];
 		//$result['state'] = $selected_councils;
 
