@@ -133,6 +133,49 @@ function fill(list, options) {
 }
 
 /**
+ * Gives a list other choices without touching what is picked in it: the picked choices stay,
+ * every other choice is replaced. Each choice keeps its place in the list ($order).
+ *
+ * @param {TomSelect} list    The box.
+ * @param {Array}     options The choices to show: { value, text, count, $order }.
+ */
+function show(list, options) {
+	list.clearOptions();
+	list.addOptions(options);
+	list.refreshOptions(false);
+}
+
+/* Where the browser keeps the "Don't show names with no memories" tick, from page to page. */
+const HIDE_EMPTY_KEY = 'sm-hide-empty-indexing';
+
+/**
+ * Reads the kept tick. A browser that keeps nothing (private windows, storage switched off)
+ * simply starts unticked.
+ *
+ * @return {boolean} The box was left ticked.
+ */
+function keptHideEmpty() {
+	try {
+		return window.localStorage.getItem(HIDE_EMPTY_KEY) === '1';
+	} catch (error) {
+		return false;
+	}
+}
+
+/**
+ * Keeps the tick for the next page.
+ *
+ * @param {boolean} ticked The box is ticked.
+ */
+function keepHideEmpty(ticked) {
+	try {
+		window.localStorage.setItem(HIDE_EMPTY_KEY, ticked ? '1' : '0');
+	} catch (error) {
+		// Nothing is kept; the box still works on this page.
+	}
+}
+
+/**
  * Reads the <option> elements the server sends back: sorted by name, each value once.
  *
  * @param {string} html The options as HTML.
@@ -195,6 +238,8 @@ export default function registerSearch(Alpine) {
 		const lists = {};
 		const preset = { state: [], council: [], lodge: [], camp: [] };
 		const turn = { council: 0, merged: 0, lodge: 0, camp: 0 };
+		// Every choice of each indexing list, whether it is showing or not, in list order.
+		const all = { state: [], council: [], merged: [], lodge: [], camp: [] };
 		let ajaxUrl = '';
 		let nonce = '';
 
@@ -203,6 +248,8 @@ export default function registerSearch(Alpine) {
 			ready: false,
 			// "Show Merged Councils?" is ticked.
 			showMerged: false,
+			// "Don't show names with no memories" is ticked.
+			hideEmpty: false,
 			// Which of the lower fields are showing, and which are waiting for their list.
 			shown: { council: false, merged: false, lodge: false, camp: false },
 			loading: { council: false, merged: false, lodge: false, camp: false },
@@ -231,6 +278,15 @@ export default function registerSearch(Alpine) {
 					lists.cat.setValue(address.get('cat'), true);
 				}
 
+				// The states came with the page: remember them all, then show them as the tick says.
+				all.state = Object.values(lists.state.options)
+					.sort((a, b) => a.$order - b.$order)
+					.map((option) => ({ value: option.value, text: option.text, count: countOf(option), $order: option.$order }));
+				this.hideEmpty = keptHideEmpty();
+				if (this.hideEmpty) {
+					show(lists.state, this.choices('state'));
+				}
+
 				lists.state.on('change', () => this.loadCouncils());
 				lists.council.on('change', () => this.councilsChanged());
 				if (lists.merged) {
@@ -249,6 +305,44 @@ export default function registerSearch(Alpine) {
 				for (const key of Object.keys(lists)) {
 					lists[key].destroy();
 					delete lists[key];
+				}
+			},
+
+			/**
+			 * The choices of one list that are to show: all of them, or, with the box ticked,
+			 * only the names that hold memories. A name that is picked, or named in the page
+			 * address, always stays, and so does a name whose number is not known.
+			 *
+			 * @param {string} key 'state', 'council', 'merged', 'lodge' or 'camp'.
+			 * @return {Array} The choices.
+			 */
+			choices(key) {
+				if (!this.hideEmpty) {
+					return all[key];
+				}
+				const kept = new Set([...(lists[key] ? lists[key].getValue() : []), ...(preset[key] || [])]);
+				return all[key].filter((option) => String(option.count) !== '0' || kept.has(option.value));
+			},
+
+			/**
+			 * A list has new choices: remember them all, and put the ones to show in the box.
+			 *
+			 * @param {string} key     'council', 'merged', 'lodge' or 'camp'.
+			 * @param {Array}  options The new choices: { value, text, count }.
+			 */
+			put(key, options) {
+				all[key] = options.map((option, index) => ({ ...option, $order: index + 1 }));
+				lists[key].clear(true);
+				fill(lists[key], this.choices(key));
+			},
+
+			/* "Don't show names with no memories" was ticked or cleared: every list follows. */
+			emptyToggled() {
+				keepHideEmpty(this.hideEmpty);
+				for (const key of Object.keys(all)) {
+					if (lists[key]) {
+						show(lists[key], this.choices(key));
+					}
 				}
 			},
 
@@ -281,7 +375,7 @@ export default function registerSearch(Alpine) {
 				}
 
 				this.loading.council = false;
-				fill(lists.council, options);
+				this.put('council', options);
 				if (options.length) {
 					lists.council.setValue(preset.council, true);
 					this.shown.council = true;
@@ -295,7 +389,7 @@ export default function registerSearch(Alpine) {
 				const mine = ++turn.merged;
 
 				if (lists.merged) {
-					fill(lists.merged, []);
+					this.put('merged', []);
 				}
 				this.loadLodgesAndCamps();
 
@@ -316,7 +410,7 @@ export default function registerSearch(Alpine) {
 					return;
 				}
 
-				fill(lists.merged, options);
+				this.put('merged', options);
 				this.shown.merged = options.length > 0;
 				this.loading.merged = false;
 			},
@@ -355,7 +449,7 @@ export default function registerSearch(Alpine) {
 				}
 				const mine = ++turn[key];
 
-				fill(lists[key], []);
+				this.put(key, []);
 				this.shown[key] = false;
 				if (!any) {
 					this.loading[key] = false;
@@ -373,7 +467,7 @@ export default function registerSearch(Alpine) {
 					return;
 				}
 
-				fill(lists[key], options);
+				this.put(key, options);
 				if (options.length) {
 					lists[key].setValue(preset[key], true);
 					this.shown[key] = true;

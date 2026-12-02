@@ -20,4 +20,10 @@
 			<input type="checkbox" class="mt-1 mb-2 size-4 align-top accent-blue" id="show_merged" value="" x-model="showMerged" @change="mergedToggled()"> Show Merged Councils?
 		</label>
 	</div>
+	<?php /* Takes the names that hold no memories, the ones ending in (0), out of the State, Council, Lodge and Camp lists. */ ?>
+	<div class="mr-4 inline-block">
+		<label>
+			<input type="checkbox" class="mt-1 mb-2 size-4 align-top accent-blue" id="hide_empty" value="" x-model="hideEmpty" @change="emptyToggled()"> <?php esc_html_e( "Don't show names with no memories", 'scouting-memories-2026' ); ?>
+		</label>
+	</div>
 </div>

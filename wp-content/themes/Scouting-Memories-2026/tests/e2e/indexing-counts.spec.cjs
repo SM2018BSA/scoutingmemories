@@ -123,6 +123,57 @@ test('the number is how many published memories are indexed to that name', async
 	}
 });
 
+test("the tick box Don't show names with no memories takes the (0) names out of every list", async ({ page }) => {
+	const view = await openForm(page);
+	const tick = page.getByLabel("Don't show names with no memories");
+	const empties = async (kind) => (await texts(page, kind)).filter((line) => / \(0\)$/.test(line)).length;
+	await expect(tick).not.toBeChecked();
+
+	// Unticked: the State list has names with (0). Ticked: none, and the others are all still there.
+	await openList(page, 'state');
+	const allStates = await texts(page, 'state');
+	expect(allStates.some((line) => / \(0\)$/.test(line)), 'a state with no memories').toBe(true);
+	await page.keyboard.press('Escape');
+	await tick.check();
+	await openList(page, 'state');
+	expect(await empties('state')).toBe(0);
+	expect(await texts(page, 'state')).toEqual(allStates.filter((line) => !/ \(0\)$/.test(line)));
+
+	// The lists that load later follow the tick too.
+	await pick(page, 'state', STATE);
+	await openList(page, 'council');
+	expect(await empties('council')).toBe(0);
+	const shownCouncils = (await texts(page, 'council')).length;
+	await page.keyboard.press('Escape');
+
+	// Unticked again, the empty councils come back, in their alphabetical places, and Illinois stays picked.
+	await tick.uncheck();
+	await openList(page, 'council');
+	const everyCouncil = await texts(page, 'council');
+	expect(everyCouncil.length).toBeGreaterThan(shownCouncils);
+	expect(await empties('council')).toBeGreaterThan(0);
+	expect(everyCouncil).toEqual([...everyCouncil].sort((a, b) => (a > b ? 1 : -1)));
+	await expect(page.locator(`[data-ts-item][data-value="${STATE}"]`).first()).toBeVisible();
+
+	// A name with no memories that is already picked stays picked when the box is ticked.
+	const emptyCouncil = await lines(page, 'council').evaluateAll((all) => all.find((line) => / \(0\)$/.test(line.textContent.trim())).getAttribute('data-value'));
+	await pick(page, 'council', emptyCouncil);
+	await tick.check();
+	await expect(page.locator(`[data-ts-item][data-value="${emptyCouncil}"]`).first()).toBeVisible();
+	expect(await page.locator('#select_council').evaluate((list) => [...list.selectedOptions].map((option) => option.value))).toEqual([emptyCouncil]);
+
+	// The tick is kept from page to page, and is not sent with the form.
+	await view.open('/info-page/');
+	await box(page, 'state').waitFor({ state: 'visible', timeout: 60000 });
+	await expect(page.getByLabel("Don't show names with no memories")).toBeChecked();
+	await openList(page, 'state');
+	expect(await empties('state')).toBe(0);
+	expect(await page.locator('#hide_empty').getAttribute('name')).toBeNull();
+	await page.keyboard.press('Escape');
+	await page.getByLabel("Don't show names with no memories").uncheck();
+	expect(view.jsErrors).toEqual([]);
+});
+
 test('typing in a list still finds names, not numbers, and the list fits a phone', async ({ page }) => {
 	const view = await openForm(page);
 	await view.resize(VIEWPORTS[0]);
