@@ -47,6 +47,13 @@ final class Suggestions {
 			if ( TextSearch::WITHOUT_INDEXING === (string) $request->get_param( TextSearch::INDEXING_VAR ) ) {
 				$query_args[ TextSearch::INDEXING_VAR ] = TextSearch::WITHOUT_INDEXING;
 			}
+			// The indexing picked in the search form, added to the search.
+			foreach ( array_keys( PickedIndexing::VARS ) as $var ) {
+				$value = $request->get_param( $var );
+				if ( is_string( $value ) && '' !== $value ) {
+					$query_args[ $var ] = $value;
+				}
+			}
 		}
 		return $query_args;
 	}

@@ -43,6 +43,20 @@ final class IndexingLine {
 		return implode( self::SEPARATOR, $parts );
 	}
 
+	/**
+	 * One indexing term as a visitor reads it: "CA" (state) is California,
+	 * "Camp_Wabaningo_16145" (camp) is Camp Wabaningo.
+	 *
+	 * @param string $term_name The term's name as stored.
+	 * @param string $taxonomy  state, council, lodge or camp.
+	 */
+	public function name_of( string $term_name, string $taxonomy ): string {
+		if ( 'state' === $taxonomy ) {
+			return $this->state_names->all()[ $term_name ] ?? $term_name;
+		}
+		return $this->readable( $term_name, $taxonomy );
+	}
+
 	private function readable( string $name, string $taxonomy ): string {
 		$name = trim( (string) preg_replace( '/[\s_\[\]"]+/', ' ', $name ) );
 		if ( 'camp' === $taxonomy ) {

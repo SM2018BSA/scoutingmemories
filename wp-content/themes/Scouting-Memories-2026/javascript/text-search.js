@@ -17,6 +17,7 @@
  */
 
 import TomSelect from 'tom-select';
+import watchPicks from './picked-indexing.js';
 
 /* How many memories are suggested, and from how many typed letters on. */
 const SUGGESTIONS = 12;
@@ -76,10 +77,11 @@ function plain(html) {
  *
  * @param {string}  address      The search address.
  * @param {string}  words        The typed words.
- * @param {boolean} withIndexing The "Also search the indexing" box is ticked.
+ * @param {boolean} withIndexing The "Add the indexing" box is ticked.
+ * @param {Object}  picks        The indexing picked in the search form: field name => value.
  * @return {Promise<Array>} The suggestions: { url, title, cover, line }.
  */
-async function suggest(address, words, withIndexing) {
+async function suggest(address, words, withIndexing, picks) {
 	const url = new URL(address, window.location.href);
 	url.searchParams.set('search', words);
 	url.searchParams.set('type', 'post');
@@ -88,6 +90,9 @@ async function suggest(address, words, withIndexing) {
 	url.searchParams.set('sm_suggest', '1');
 	// The indexing is searched unless the address says 0.
 	url.searchParams.set('sm_indexing', withIndexing ? '1' : '0');
+	for (const [name, value] of Object.entries(picks)) {
+		url.searchParams.set(name, value);
+	}
 	url.searchParams.set('_fields', 'id,title,url,sm_cover,sm_line');
 
 	const response = await fetch(url, {
@@ -116,13 +121,17 @@ function makeBox(form, field) {
 	const address = form.dataset.suggestUrl || '';
 	const fieldLook = field.className;
 	const placeholder = field.getAttribute('placeholder') || '';
-	// The "Also search the indexing" tick box.
+	// The "Add the indexing to this search" tick box.
 	const indexing = form.querySelector(
 		'input[type="checkbox"][name="sm_indexing"]'
 	);
 	let turn = 0;
 	// The words in the box as the visitor last typed them.
 	let typed = '';
+	// The indexing picked in the search form below (set once the box is built).
+	let picks = { fields: () => ({}), sync: () => {} };
+	// What is picked has changed since the suggestions were last asked for.
+	let stale = false;
 
 	// On the search page the field arrives holding the searched words. They go into the typing
 	// field (below), where they can be changed, not into the box as a picked choice.
@@ -155,7 +164,13 @@ function makeBox(form, field) {
 		shouldLoad: (words) => words.trim().length >= MIN_LETTERS,
 		load(words, done) {
 			const mine = ++turn;
-			suggest(address, words.trim(), !indexing || indexing.checked)
+			stale = false;
+			suggest(
+				address,
+				words.trim(),
+				!indexing || indexing.checked,
+				picks.fields()
+			)
 				.then((found) => {
 					if (mine !== turn) {
 						done();
@@ -178,6 +193,7 @@ function makeBox(form, field) {
 			}
 			// The typed words themselves: the full results page.
 			field.value = value;
+			picks.sync();
 			form.submit();
 		},
 		wrapperClass: LOOK.wrapper,
@@ -262,8 +278,23 @@ function makeBox(form, field) {
 		});
 	}
 
+	// The indexing picked in the search form travels with the search. When it changes, the list
+	// of suggestions is out of date: it is emptied now and asked for again when the visitor comes
+	// back to the box (not at once: the cursor is in the search form at that moment).
+	picks = watchPicks(form, indexing, () => {
+		stale = true;
+		box.clearOptions();
+	});
+	box.on('focus', () => {
+		if (stale && typed.trim().length >= MIN_LETTERS) {
+			box.setTextboxValue(typed);
+			box.load(typed);
+		}
+	});
+
 	// The Search button: send the words as typed, even when no row was picked.
 	form.addEventListener('submit', (event) => {
+		picks.sync();
 		if (field.value.trim() !== '') {
 			return;
 		}

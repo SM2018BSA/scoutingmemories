@@ -1,7 +1,7 @@
 <?php
 /**
  * The text search box, shown above the pick-the-indexing search form, and the
- * "or" line that sets the two ways of searching apart.
+ * line with a dot that sets the two parts apart.
  *
  * It is WordPress's own search: a GET form that sends `s` to the home address,
  * answered by search.php. What the words are looked for in (titles, the text
@@ -35,9 +35,31 @@
 			<?php // Ticked unless the address says 0. The hidden field is what an unticked box sends: a browser sends nothing for one. ?>
 			<input type="hidden" name="sm_indexing" value="0">
 			<input type="checkbox" name="sm_indexing" id="text_search_indexing" value="1" class="mt-1 size-4 shrink-0 accent-blue" <?php checked( '0' !== (string) get_query_var( 'sm_indexing', '' ) ); ?>>
-			<span><?php esc_html_e( 'Also search the indexing (state, council, lodge, camp)', 'scouting-memories-2026' ); ?></span>
+			<span><?php esc_html_e( 'Add the indexing to this search (state, council, lodge, camp)', 'scouting-memories-2026' ); ?></span>
 		</label>
 	</div>
+	<?php
+	// The indexing picked in the search form, added to this search: hidden fields that travel with it, and a
+	// line that names it. On the search page the core plugin gives what came with the address; on the pages
+	// with the search form the script (javascript/picked-indexing.js) fills both as the visitor picks.
+	$smem_picked = apply_filters( 'sm_text_search_picked_indexing', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- the core plugin's hook.
+	$smem_picked = array(
+		'fields' => isset( $smem_picked['fields'] ) && is_array( $smem_picked['fields'] ) ? $smem_picked['fields'] : array(),
+		'labels' => isset( $smem_picked['labels'] ) && is_array( $smem_picked['labels'] ) ? $smem_picked['labels'] : array(),
+	);
+	?>
+	<div data-picked-fields>
+		<?php foreach ( $smem_picked['fields'] as $smem_name => $smem_value ) : ?>
+			<input type="hidden" name="<?php echo esc_attr( $smem_name ); ?>" value="<?php echo esc_attr( $smem_value ); ?>">
+		<?php endforeach; ?>
+	</div>
+	<p class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( 'mb-2 break-words', $smem_picked['labels'] ? '' : 'hidden' ) ); ?>" data-picked-line aria-live="polite">
+		<span class="font-bold"><?php esc_html_e( 'Added to this search:', 'scouting-memories-2026' ); ?></span>
+		<span data-picked-text><?php echo esc_html( implode( ' · ', $smem_picked['labels'] ) ); ?></span>
+		<?php if ( $smem_picked['fields'] ) : ?>
+			<a class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::LINK, 'ml-2' ) ); ?>" href="<?php echo esc_url( remove_query_arg( array_merge( array_keys( $smem_picked['fields'] ), array( 'paged' ) ) ) ); ?>"><?php esc_html_e( 'Remove', 'scouting-memories-2026' ); ?></a>
+		<?php endif; ?>
+	</p>
 	<div class="flex flex-col items-stretch gap-2 sm:flex-row">
 		<div class="relative min-w-0 flex-1">
 			<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="pointer-events-none absolute top-1/2 left-3 z-10 size-5 -translate-y-1/2 text-grey" aria-hidden="true" focusable="false">
@@ -47,13 +69,14 @@
 		</div>
 		<button type="submit" class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::BTN, Scouting_Memories_2026_UI::BTN_PRIMARY ) ); ?>"><?php esc_html_e( 'Search', 'scouting-memories-2026' ); ?></button>
 	</div>
-	<p id="text_search_help" class="<?php echo esc_attr( Scouting_Memories_2026_UI::HELP ); ?>"><?php esc_html_e( 'Type words to search the titles, the text inside the PDFs, and the indexing. Untick the box to leave the indexing out.', 'scouting-memories-2026' ); ?></p>
+	<p id="text_search_help" class="<?php echo esc_attr( Scouting_Memories_2026_UI::HELP ); ?>"><?php esc_html_e( 'Type words to search the titles, the text inside the PDFs, and the indexing. A state, council, lodge, camp or dates picked in the search form are added to the search. Untick the box to leave the indexing out.', 'scouting-memories-2026' ); ?></p>
 </form>
 
 <?php if ( ! isset( $smem_text_search_separator ) || $smem_text_search_separator ) : ?>
-	<div class="my-6 flex w-full items-center gap-4 text-left">
-		<span class="h-px flex-1 bg-field-line" aria-hidden="true"></span>
-		<span class="text-grey"><?php esc_html_e( 'or', 'scouting-memories-2026' ); ?></span>
-		<span class="h-px flex-1 bg-field-line" aria-hidden="true"></span>
+	<?php // A dot, not the word "or": the two parts work together (what is picked below is added to the text search). ?>
+	<div class="my-6 flex w-full items-center gap-4" role="separator">
+		<span class="h-px flex-1 bg-field-line"></span>
+		<span class="size-1.5 rounded-full bg-grey"></span>
+		<span class="h-px flex-1 bg-field-line"></span>
 	</div>
 <?php endif; ?>

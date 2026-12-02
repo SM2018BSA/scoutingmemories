@@ -7,7 +7,8 @@
 // guide "Text search"):
 //   shawondossee     only inside PDF text (no title, no indexing)
 //   Talequah         only in the indexing (a Ten Mile River camp), in no title or PDF:
-//                    not found once "Also search the indexing" is unticked
+//                    not found once "Add the indexing to this search" is unticked
+//   camp             with California picked in the search form: only California's memories
 //   Wabaningo Story  a post's title
 //   Camp Ed Murphy   a memory whose PDF has a cover picture
 //   brooklyn         memories that are pictures (patches)
@@ -32,8 +33,23 @@ const rows = (page) => box(page).locator('[data-selectable]');
 const cards = (page) => page.locator('main article');
 const pdfLines = (page) => page.locator('[data-pdf-search-hit]');
 
-// The "Also search the indexing (state, council, lodge, camp)" tick box.
-const indexingBox = (page) => box(page).getByRole('checkbox', { name: /Also search the indexing/ });
+// The "Add the indexing to this search (state, council, lodge, camp)" tick box.
+const indexingBox = (page) => box(page).getByRole('checkbox', { name: /Add the indexing to this search/ });
+// The line that names the indexing picked in the search form: "Added to this search: State: California".
+const pickedLine = (page) => box(page).locator('[data-picked-line]');
+// The line with a dot between the text search and the search form.
+const separator = (page) => page.locator('form[role="search"] + [role="separator"]');
+// How many memories the search page says it found.
+const foundCount = async (page) => Number((await page.locator('main').getByText(/memor(y|ies) found/).innerText()).replace(/[^\d]/g, ''));
+
+/** Picks a state in the search form's State list (a Tom Select box). */
+async function pickState(page, code) {
+	const stateBox = page.locator('#select_state-ts-control');
+	await stateBox.waitFor({ state: 'visible', timeout: 60000 });
+	await stateBox.click();
+	await page.locator(`#select_state-ts-dropdown [data-value="${code}"]`).click();
+	await page.locator(`[data-ts-item][data-value="${code}"]`).waitFor({ state: 'visible', timeout: 60000 });
+}
 
 /** Opens the Info Page and types the words into the box, as a visitor would. */
 async function type(page, words, { indexing = true } = {}) {
@@ -72,7 +88,11 @@ for (const place of PLACES) {
 			await expect.soft(box(page).getByRole('button', { name: 'Search', exact: true }), at).toBeVisible();
 			await expect.soft(indexingBox(page), `${at}: tick box`).toBeVisible();
 			await expect.soft(indexingBox(page), `${at}: tick box starts ticked`).toBeChecked();
-			await expect.soft(page.getByText('or', { exact: true }), `${at}: separator`).toBeVisible();
+			// A dot between the two parts, not the word "or": they work together.
+			await expect.soft(separator(page), `${at}: separator`).toBeVisible();
+			await expect.soft(page.getByText('or', { exact: true }), `${at}: no "or"`).toHaveCount(0);
+			// Nothing is picked in the search form yet, so nothing is named as added.
+			await expect.soft(pickedLine(page), `${at}: nothing added yet`).toBeHidden();
 			await expect.soft(oldForm.getByText('Select the following optional fields to search memories.'), at).toBeVisible();
 
 			// Above the old form, and inside the screen.
@@ -204,7 +224,7 @@ test.describe('suggestions while typing', () => {
 		await expect(field(page)).toHaveValue('Talequah');
 		await expect(indexingBox(page)).toBeChecked();
 		await expect(page.locator('main')).toContainText(/\d+ memor(y|ies) found/);
-		await expect(page.getByText('or', { exact: true })).toHaveCount(0);
+		await expect(separator(page)).toHaveCount(0);
 		expect(await cards(page).count()).toBeGreaterThan(0);
 
 		// Searching again from the search page.
@@ -286,6 +306,98 @@ test("a word in a title is still found (WordPress's own search)", async ({ page 
 	await search(page, 'Wabaningo Story');
 
 	await expect(cards(page).first().locator('h2')).toContainText('The Wabaningo Story 1921 to 1970');
+});
+
+test.describe('the indexing picked in the search form is added to the text search', () => {
+	/** The front page with its search pane open and California picked in the search form. */
+	async function frontWithCalifornia(page) {
+		const view = new BasePage(page);
+		await view.open('/');
+		await page.locator('label[for="front-search"]').click();
+		await pickState(page, 'CA');
+		return view;
+	}
+
+	test('a picked state shows by the text search, narrows the suggestions and travels to the search page', async ({ page }) => {
+		const view = await frontWithCalifornia(page);
+
+		// It shows up in the text search at once.
+		await expect(pickedLine(page)).toBeVisible();
+		await expect(pickedLine(page)).toContainText('Added to this search:');
+		await expect(pickedLine(page)).toContainText('State: California');
+
+		// The suggestions are asked for with it.
+		const asked = page.waitForRequest((request) => request.url().includes('/wp/v2/search') && request.url().includes('sm_state=CA'));
+		await field(page).click();
+		await field(page).pressSequentially('camp', { delay: 30 });
+		await asked;
+		await expect(rows(page).nth(1)).toBeVisible();
+
+		// The search page gets it too, names it, and lists only California's memories.
+		await Promise.all([page.waitForURL(/[?&]sm_state=CA/), box(page).getByRole('button', { name: 'Search', exact: true }).click()]);
+		await expect(page).toHaveURL(/[?&]s=camp/);
+		await expect(pickedLine(page)).toContainText('State: California');
+		const withCalifornia = await foundCount(page);
+		expect(withCalifornia).toBeGreaterThan(0);
+
+		// Searching again from the search page keeps it.
+		await Promise.all([page.waitForURL(/[?&]sm_state=CA/), box(page).getByRole('button', { name: 'Search', exact: true }).click()]);
+		expect(await foundCount(page)).toBe(withCalifornia);
+
+		// "Remove" takes it out of the search: far more memories are found.
+		await Promise.all([page.waitForURL((url) => !url.search.includes('sm_state')), pickedLine(page).getByRole('link', { name: 'Remove' }).click()]);
+		await expect(pickedLine(page)).toBeHidden();
+		expect(await foundCount(page)).toBeGreaterThan(withCalifornia * 5);
+		expect(view.jsErrors).toEqual([]);
+	});
+
+	test('a second picked state is added, and taking a state out takes it out of the text search', async ({ page }) => {
+		await frontWithCalifornia(page);
+		await pickState(page, 'NY');
+		await expect(pickedLine(page)).toContainText('State: California, New York');
+
+		// The x in front of a picked state removes it.
+		await page.locator('[data-ts-item][data-value="CA"]').getByTitle('Remove').click();
+		await expect(pickedLine(page)).toContainText('State: New York');
+		await expect(pickedLine(page)).not.toContainText('California');
+
+		await page.locator('[data-ts-item][data-value="NY"]').getByTitle('Remove').click();
+		await expect(pickedLine(page)).toBeHidden();
+	});
+
+	test('with the box unticked, what is picked is not added', async ({ page }) => {
+		await frontWithCalifornia(page);
+		await expect(pickedLine(page)).toBeVisible();
+
+		await indexingBox(page).uncheck();
+		await expect(pickedLine(page)).toBeHidden();
+
+		await field(page).click();
+		await field(page).pressSequentially('camp', { delay: 30 });
+		await Promise.all([page.waitForURL(/[?&]s=camp/), box(page).getByRole('button', { name: 'Search', exact: true }).click()]);
+		await expect(page).not.toHaveURL(/sm_state/);
+		await expect(pickedLine(page)).toBeHidden();
+
+		// Ticked again on the front page, it is back.
+		await frontWithCalifornia(page);
+		await indexingBox(page).uncheck();
+		await indexingBox(page).check();
+		await expect(pickedLine(page)).toContainText('State: California');
+	});
+
+	test('a search address that carries picked indexing is answered, whatever kinds it carries', async ({ page }) => {
+		const view = new BasePage(page);
+		for (const [address, words] of [
+			['/?s=camp&sm_state=IL&sm_council=Northeast_Illinois_Council_129', 'Council: Northeast Illinois Council 129'],
+			['/?s=camp&sm_camp=Camp_Ma-Ka-Ja-Wen_7099', 'Camp: Camp Ma-Ka-Ja-Wen'],
+			['/?s=scout&sm_start_date=1950&sm_end_date=1960', 'Dates: 1950 to 1960'],
+		]) {
+			await view.open(address);
+			expect(view.response.status(), address).toBe(200);
+			await expect(pickedLine(page), address).toContainText(words);
+			expect(await foundCount(page), address).toBeGreaterThan(0);
+		}
+	});
 });
 
 test('a word found nowhere shows the nothing found page', async ({ page }) => {

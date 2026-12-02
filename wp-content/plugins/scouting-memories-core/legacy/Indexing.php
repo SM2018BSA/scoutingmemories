@@ -24,18 +24,31 @@ class Indexing {
 	public $paged;
 
 
-	public function __construct( $category_slug = null, $paged = '1' ) {
+	/**
+	 * @param string|null $category_slug Category the list is for, or null for every category.
+	 * @param int|string  $paged         Page of the list.
+	 * @param array|null  $filters       Optional. The picks (state, council, lodge, camp, start_date,
+	 *                                   end_date; several names joined by commas) when they do not
+	 *                                   come from the address of the page, as for the text search.
+	 *                                   Default null: read from the request, as always.
+	 */
+	public function __construct( $category_slug = null, $paged = '1', $filters = null ) {
 
+		$read = static function ( $key ) use ( $filters ) {
+			if ( ! is_array( $filters ) ) {
+				return get_request_parameter( $key );
+			}
+			return ( isset( $filters[ $key ] ) && '' !== (string) $filters[ $key ] ) ? (string) $filters[ $key ] : null;
+		};
 
+		$request['states']   = $read( 'state' );
+		$request['councils'] = $read( 'council' );
+		$request['lodges']   = $read( 'lodge' );
+		$request['camps']    = $read( 'camp' );
+		$request['paged']    = $read( 'paged' );
 
-		$request['states']   = get_request_parameter( 'state' );
-		$request['councils'] = get_request_parameter( 'council' );
-		$request['lodges']   = get_request_parameter( 'lodge' );
-		$request['camps']    = get_request_parameter( 'camp' );
-		$request['paged']    = get_request_parameter( 'paged' );
-
-		$this->start_date    = get_request_parameter( 'start_date' );
-		$this->end_date      = get_request_parameter( 'end_date' );
+		$this->start_date    = $read( 'start_date' );
+		$this->end_date      = $read( 'end_date' );
 
 //		if ( $paged > 1 ) {
 //			$this->paged = $paged;
@@ -96,6 +109,10 @@ class Indexing {
 
 
 	private function remove_used( $delete_value, &$array ) {
+		// Nothing of that kind was picked (a camp without a state, say): nothing to take out.
+		if ( ! is_array( $array ) ) {
+			return $array;
+		}
 		if ( ( $key = array_search( $delete_value, $array ) ) !== false ) {
 			unset( $array[ $key ] );
 		}
@@ -143,21 +160,33 @@ class Indexing {
 		switch ( $type ) {
 
 			case 'camp':
-				$camp = new CampEntry( Entry::get_field_id_from_key( $slug ) );
+				$entry_id = Entry::get_field_id_from_key( $slug, AACAMP_CAMP_SLUG_FID );
+				if ( ! $entry_id ) {
+					break; // a name no camp carries: nothing to take out
+				}
+				$camp = new CampEntry( (int) $entry_id );
 				//TODO gather the linked and merged councils and remove them
 				$this->remove_unused_slugs( $camp->council_slugs, $this->unused_councils );
 				$this->remove_unused_slugs( $camp->camp_state_slugs, $this->unused_states );
 				break;
 
 			case 'lodge':
-				$lodge = new LodgeEntry( Entry::get_field_id_from_key( $slug ) );
+				$entry_id = Entry::get_field_id_from_key( $slug, AALODGE_LODGE_SLUG_FID );
+				if ( ! $entry_id ) {
+					break; // a name no lodge carries
+				}
+				$lodge = new LodgeEntry( (int) $entry_id );
 				//TODO gather the linked and merged councils and remove them
 				$this->remove_unused_slugs($lodge->council_slugs, $this->unused_councils);
 				$this->remove_unused_slugs($lodge->lodge_state_slugs, $this->unused_states);
 				break;
 
 			case 'council':
-				$council = new CouncilEntry( Entry::get_field_id_from_key( $slug ), array(), FALSE );
+				$entry_id = Entry::get_field_id_from_key( $slug, AACOUNCIL_COUNCIL_SLUG_FID );
+				if ( ! $entry_id ) {
+					break; // a name no council carries
+				}
+				$council = new CouncilEntry( (int) $entry_id, array(), FALSE );
 				//TODO gather the linked and merged councils and remove them
 				$this->remove_unused_slugs($council->state_slug, $this->unused_states);
 				break;

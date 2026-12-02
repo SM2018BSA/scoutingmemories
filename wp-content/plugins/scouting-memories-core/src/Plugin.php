@@ -102,10 +102,11 @@ final class Plugin {
 		// A quick-to-search copy of the PDFs' word lists; it is thrown away whenever a word list changes.
 		$pdf_words = new Search\PdfWordIndex( $pdf_text );
 		$pdf_words->register();
-		( new Search\TextSearch( new Search\IndexingMatcher( $state_names ), $pdf_text, new Search\PdfTextMatcher( $pdf_text, $pdf_words ), new Search\PdfTextHits( $pdf_text ) ) )->register();
+		$indexing_line = new Search\IndexingLine( $state_names );
+		( new Search\TextSearch( new Search\IndexingMatcher( $state_names ), $pdf_text, new Search\PdfTextMatcher( $pdf_text, $pdf_words ), new Search\PdfTextHits( $pdf_text ), new Search\PickedIndexing( $indexing_line ) ) )->register();
 		// Suggestions while typing in that box, each with its PDF's cover picture.
 		$covers = new Search\CoverPicture();
 		$covers->register();
-		( new Search\Suggestions( $covers, new Search\IndexingLine( $state_names ) ) )->register();
+		( new Search\Suggestions( $covers, $indexing_line ) )->register();
 	}
 }
