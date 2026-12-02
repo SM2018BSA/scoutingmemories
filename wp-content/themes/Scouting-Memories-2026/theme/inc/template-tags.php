@@ -215,8 +215,9 @@ if ( ! function_exists( 'scouting_memories_2026_entry_terms' ) ) :
 	/**
 	 * The State / Council / Lodge / Camps line on result cards, read through
 	 * the core plugin's Post class: small text that starts at the left under
-	 * "Posted on", each label in bold with its names after it on the same line
-	 * (several names with commas between them). A label with no name is left out.
+	 * "Posted on", each label in bold. One name follows its label on the same
+	 * line; several names are a bulleted list under the label, one name a line,
+	 * as on the old site. A label with no name is left out.
 	 */
 	function scouting_memories_2026_entry_terms() {
 		$piece = esc_attr( 'inline-block max-w-full border border-transparent px-2 py-1 text-left align-top text-sm leading-normal font-normal text-ink break-words [&_a]:text-blue [&_a]:underline [&_a:hover]:text-blue-link-hover' );
@@ -233,9 +234,16 @@ if ( ! function_exists( 'scouting_memories_2026_entry_terms' ) ) :
 
 			foreach ( $terms as $label => $said ) {
 				$names = scouting_memories_2026_said_names( $said );
-				if ( $names ) {
-					echo '<div class="' . $piece . '"><span class="font-bold">' . esc_html( $label ) . ':</span> ' . esc_html( implode( ', ', $names ) ) . '</div> '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $piece is escaped above.
+				if ( ! $names ) {
+					continue;
 				}
+
+				$shown = ' ' . esc_html( $names[0] );
+				if ( count( $names ) > 1 ) {
+					$shown = '<ul class="m-0 list-disc pl-6"><li>' . implode( '</li><li>', array_map( 'esc_html', $names ) ) . '</li></ul>';
+				}
+
+				echo '<div class="' . $piece . '"><span class="font-bold">' . esc_html( $label ) . ':</span>' . $shown . '</div> '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $piece and every name are escaped above.
 			}
 		}
 
