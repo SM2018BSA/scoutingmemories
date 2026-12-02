@@ -1520,9 +1520,10 @@
                 btn.type = 'button';
                 btn.setAttribute('data-pdf-thumb', String(p.num));
                 btn.setAttribute('aria-label', 'Go to ' + describePage(p.num));
-                var box = el('span', 'd-block overflow-hidden bg-white border border-2');
+                var box = el('span', 'd-block position-relative overflow-hidden bg-white border border-2');
                 box.style.width = THUMB_WIDTH + 'px';
                 box.style.height = Math.round(THUMB_WIDTH * p.baseH / p.baseW) + 'px';
+                thumbWaiting(box);
                 btn.appendChild(box);
                 btn.appendChild(el('span', 'small text-muted', labelFor(p.num)));
                 btn.addEventListener('click', function() {
@@ -1550,10 +1551,21 @@
             updateThumbSelection();
         }
 
+        // The same pale grey turning circle as on a sheet that is still to be drawn, in the
+        // middle of a small picture's box until the picture is there
+        function thumbWaiting(box) {
+            box.textContent = '';
+            var waiting = el('span', 'position-absolute top-50 start-50 translate-middle lh-1');
+            waiting.setAttribute('data-pdf-role', 'thumb-loading');
+            waiting.setAttribute('aria-hidden', 'true');
+            waiting.appendChild(el('span', 'spinner-border text-secondary opacity-25'));
+            box.appendChild(waiting);
+        }
+
         function drawThumb(btn) {
             var p = pages[parseInt(btn.getAttribute('data-pdf-thumb'), 10) - 1];
             var box = btn.firstChild;
-            if (box.firstChild) return;
+            if (box.firstChild && box.firstChild.tagName === 'CANVAS') return;
             if (!p.page) {
                 ensurePage(p).then(function() { drawThumb(btn); }, function() {});
                 return;
@@ -1577,7 +1589,7 @@
             var btn = thumbButtons[p.num - 1];
             if (!btn) return;
             var box = btn.firstChild;
-            box.textContent = '';
+            thumbWaiting(box);
             box.style.height = Math.round(THUMB_WIDTH * p.baseH / p.baseW) + 'px';
             drawThumb(btn);
         }
