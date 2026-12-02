@@ -1,7 +1,7 @@
 <?php
 /**
  * The text search box, shown above the pick-the-indexing search form, and the
- * line with a dot that sets the two parts apart.
+ * "and/or" line that sets the two parts apart.
  *
  * It is WordPress's own search: a GET form that sends `s` to the home address,
  * answered by search.php. What the words are looked for in (titles, the text
@@ -73,10 +73,10 @@
 </form>
 
 <?php if ( ! isset( $smem_text_search_separator ) || $smem_text_search_separator ) : ?>
-	<?php // A dot, not the word "or": the two parts work together (what is picked below is added to the text search). ?>
-	<div class="my-6 flex w-full items-center gap-4" role="separator">
-		<span class="h-px flex-1 bg-field-line"></span>
-		<span class="size-1.5 rounded-full bg-grey"></span>
-		<span class="h-px flex-1 bg-field-line"></span>
+	<?php // "and/or", not "or": the two parts also work together (what is picked below is added to the text search). ?>
+	<div class="my-6 flex w-full items-center gap-4 text-left" data-search-separator>
+		<span class="h-px flex-1 bg-field-line" aria-hidden="true"></span>
+		<span class="text-grey"><?php esc_html_e( 'and/or', 'scouting-memories-2026' ); ?></span>
+		<span class="h-px flex-1 bg-field-line" aria-hidden="true"></span>
 	</div>
 <?php endif; ?>

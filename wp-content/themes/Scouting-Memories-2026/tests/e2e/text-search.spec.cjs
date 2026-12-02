@@ -37,8 +37,8 @@ const pdfLines = (page) => page.locator('[data-pdf-search-hit]');
 const indexingBox = (page) => box(page).getByRole('checkbox', { name: /Add the indexing to this search/ });
 // The line that names the indexing picked in the search form: "Added to this search: State: California".
 const pickedLine = (page) => box(page).locator('[data-picked-line]');
-// The line with a dot between the text search and the search form.
-const separator = (page) => page.locator('form[role="search"] + [role="separator"]');
+// The "and/or" line between the text search and the search form.
+const separator = (page) => page.locator('form[role="search"] + [data-search-separator]');
 // How many memories the search page says it found.
 const foundCount = async (page) => Number((await page.locator('main').getByText(/memor(y|ies) found/).innerText()).replace(/[^\d]/g, ''));
 
@@ -88,9 +88,9 @@ for (const place of PLACES) {
 			await expect.soft(box(page).getByRole('button', { name: 'Search', exact: true }), at).toBeVisible();
 			await expect.soft(indexingBox(page), `${at}: tick box`).toBeVisible();
 			await expect.soft(indexingBox(page), `${at}: tick box starts ticked`).toBeChecked();
-			// A dot between the two parts, not the word "or": they work together.
+			// "and/or" between the two parts, not "or": they also work together.
 			await expect.soft(separator(page), `${at}: separator`).toBeVisible();
-			await expect.soft(page.getByText('or', { exact: true }), `${at}: no "or"`).toHaveCount(0);
+			await expect.soft(separator(page), `${at}: separator`).toHaveText('and/or');
 			// Nothing is picked in the search form yet, so nothing is named as added.
 			await expect.soft(pickedLine(page), `${at}: nothing added yet`).toBeHidden();
 			await expect.soft(oldForm.getByText('Select the following optional fields to search memories.'), at).toBeVisible();
