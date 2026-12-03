@@ -115,24 +115,42 @@ class Scouting_PDF_Document_Text {
     /**
      * Make a post's meta match what has been read of its documents today. Returns how many
      * of its documents have text. Safe to call any number of times.
+     *
+     * $keep_unread: keep the copy of a document that is still in the post but has nothing read
+     * on this site. A saved post passes true: saving says only which documents the post shows,
+     * not that their text went away, and a site whose copies were brought from another
+     * database (the Forms website, a local copy) may have no read pages of its own to rebuild
+     * them from. Text that was read here and then withdrawn still goes, through
+     * scouting_pdf_document_text_changed, which passes false.
      */
-    public static function refresh_post($post_id) {
+    public static function refresh_post($post_id, $keep_unread = false) {
         $post = get_post((int) $post_id);
         if (!$post || wp_is_post_revision($post)) {
             return 0;
-        }
-        $wanted = array();
-        foreach (array_keys(Scouting_PDF_OCR_Admin::post_documents($post)) as $doc_key) {
-            $pages = Scouting_PDF_OCR::document_pages($doc_key);
-            if ($pages && trim(implode('', $pages)) !== '') {
-                $wanted[$doc_key] = self::encode($doc_key, $pages);
-            }
         }
         // Compare here, in PHP, and when anything differs put the whole set back: removing or
         // replacing ONE value by naming it would send the document's text to the database
         // inside a read, and hosts that cap the length of reads (WP Engine drops any longer
         // than 16,384 characters) would silently refuse it.
         $stored = array_values((array) get_post_meta($post->ID, self::META_KEY, false));
+        $stored_by_doc = array();
+        if ($keep_unread) {
+            foreach ($stored as $value) {
+                list($doc_key) = self::decode($value);
+                if ($doc_key !== '') {
+                    $stored_by_doc[$doc_key] = $value;
+                }
+            }
+        }
+        $wanted = array();
+        foreach (array_keys(Scouting_PDF_OCR_Admin::post_documents($post)) as $doc_key) {
+            $pages = Scouting_PDF_OCR::document_pages($doc_key);
+            if ($pages && trim(implode('', $pages)) !== '') {
+                $wanted[$doc_key] = self::encode($doc_key, $pages);
+            } elseif (!$pages && isset($stored_by_doc[$doc_key])) {
+                $wanted[$doc_key] = $stored_by_doc[$doc_key];
+            }
+        }
         if ($stored !== array_values($wanted)) {
             delete_post_meta($post->ID, self::META_KEY);
             foreach ($wanted as $value) {
@@ -191,7 +209,7 @@ class Scouting_PDF_Document_Text {
         if (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id) || !class_exists('Scouting_PDF_OCR_Admin')) {
             return;
         }
-        self::refresh_post($post_id);
+        self::refresh_post($post_id, true);
     }
 
     private static function post_types() {

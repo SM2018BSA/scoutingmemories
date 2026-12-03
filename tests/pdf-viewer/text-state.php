@@ -190,6 +190,25 @@ switch ($argv[2] ?? '') {
         wp_update_post(array('ID' => $post_id, 'post_content' => wp_slash($content)));
         $check('document back in the post: copy back', array_keys($T::documents($post_id)), array($doc_key));
 
+        // ---- A copy brought from another database (nothing read on this site) survives a save ----
+        $brought = $T::encode($doc_key, array(1 => 'Text read on another site.'));
+        sm_text_forget($doc_key);
+        delete_post_meta($post_id, $meta_key);
+        add_post_meta($post_id, $meta_key, wp_slash($brought));
+        wp_update_post(array('ID' => $post_id, 'post_title' => get_the_title($post_id)));
+        $check('saving a post keeps a copy this site cannot rebuild', get_post_meta($post_id, $meta_key, false), array($brought));
+        $check('and makes its word list', (string) get_post_meta($post_id, $T::WORDS_KEY, true), ' text read on another site ');
+        wp_update_post(array('ID' => $post_id, 'post_content' => '<p>No document any more.</p>'));
+        $check('the document leaves the post: the brought copy goes too', get_post_meta($post_id, $meta_key, false), array());
+        add_post_meta($post_id, $meta_key, wp_slash($brought));
+        wp_update_post(array('ID' => $post_id, 'post_content' => wp_slash($content)));
+        sm_text_save_page($doc_key, 2, 'empty', '');
+        wp_update_post(array('ID' => $post_id, 'post_title' => get_the_title($post_id)));
+        $check('once this site has read the document, its own reading wins', get_post_meta($post_id, $meta_key, false), array());
+        sm_text_forget($doc_key);
+        sm_text_save_page($doc_key, 1, 'done', $page_1);
+        do_action('scouting_pdf_document_text_changed', $doc_key);
+
         // ---- Hosts that cap the length of database reads (WP Engine drops reads over 16,384 characters) ----
         $long_reads = array();
         $watch = function ($query) use (&$long_reads) {
