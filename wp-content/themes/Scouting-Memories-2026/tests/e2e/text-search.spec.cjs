@@ -242,6 +242,34 @@ test.describe('suggestions while typing', () => {
 		expect(view.jsErrors).toEqual([]);
 	});
 
+	// Typed with the keyboard (not `fill`, which writes into a field that has no cursor): a box
+	// holding words while its list is closed could not be clicked into again.
+	test('a box that holds words can be clicked into and changed again', async ({ page }) => {
+		const view = await type(page, 'camps');
+
+		// Somewhere else on the page (the search form below, for one), then back into the box.
+		await separator(page).click();
+		await expect(field(page)).toHaveValue('camps');
+		await expect(field(page)).not.toBeFocused();
+		await field(page).click();
+		await expect(field(page)).toBeFocused();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Backspace');
+		await page.keyboard.type(' wabaningo', { delay: 30 });
+		await expect(field(page)).toHaveValue('camp wabaningo');
+
+		// The search page arrives with the searched words in the box: they can be changed too.
+		await expect(rows(page).first()).toContainText('Search for “camp wabaningo”');
+		await Promise.all([page.waitForURL(/[?&]s=/), page.keyboard.press('Enter')]);
+		await expect(field(page)).toHaveValue('camp wabaningo');
+		await field(page).click();
+		await expect(field(page)).toBeFocused();
+		await page.keyboard.press('End');
+		await page.keyboard.type('x', { delay: 30 });
+		await expect(field(page)).toHaveValue('camp wabaningox');
+		expect(view.jsErrors).toEqual([]);
+	});
+
 	test.describe('with scripts switched off', () => {
 		test.use({ javaScriptEnabled: false });
 

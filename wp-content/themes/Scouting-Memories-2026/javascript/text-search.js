@@ -255,6 +255,16 @@ function makeBox(form, field) {
 		}
 	});
 
+	// Clicking back into a box that holds words must give it the cursor again. Tom Select stops
+	// the browser's own focusing while its list is closed, and when the box is not empty it
+	// leaves the focusing to the browser too, so such a box could never be clicked into again
+	// (words kept above after a click elsewhere, or the searched words on the search page).
+	box.control.addEventListener('click', () => {
+		if (!box.isFocused && box.control_input.value !== '') {
+			box.focus();
+		}
+	});
+
 	// The indexing picked in the search form travels with the search. When it changes, the list
 	// of suggestions is out of date: it is emptied now and asked for again when the visitor comes
 	// back to the box (not at once: the cursor is in the search form at that moment).
