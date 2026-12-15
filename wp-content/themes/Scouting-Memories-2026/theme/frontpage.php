@@ -52,6 +52,17 @@ get_header();
 					</div>
 				</div>
 
+				<?php
+				// The way into the Explore pages (Scouting Memories Discovery). Shown only while
+				// that plugin is switched on, so the button never leads to a missing page.
+				if ( post_type_exists( 'sm_collection' ) ) :
+					?>
+					<div class="<?php echo esc_attr( $smem_column ); ?> mb-4 text-center">
+						<a href="<?php echo esc_url( home_url( '/explore/' ) ); ?>"
+							class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::BTN, Scouting_Memories_2026_UI::BTN_PRIMARY, 'px-6 py-2' ) ); ?>"><?php esc_html_e( 'Explore', 'scouting-memories-2026' ); ?></a>
+					</div>
+				<?php endif; ?>
+
 				<div class="group/front <?php echo esc_attr( $smem_column ); ?>">
 
 					<input class="sr-only" type="radio" name="front-pane" id="front-about" checked>
