@@ -1,0 +1,40 @@
+/*
+ * "important" lets these classes win inside the WordPress dashboard, whose own stylesheet
+ * would otherwise restyle every button and link. Only this folder is read for class names,
+ * so the file holds what the tree screen uses and nothing else.
+ */
+@import "tailwindcss" important source(none);
+@source "./";
+
+@theme {
+  --color-scout-green: #025600;
+  --color-scout-dark: #013e00;
+  --color-scout-light: #e6efe5;
+}
+
+/*
+ * The screen's own building blocks, written under .smd-app so the dashboard's stylesheet
+ * (which styles every a and button) does not override them.
+ */
+.smd-app .smd-btn {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm font-medium text-slate-800 shadow-sm hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 no-underline;
+}
+.smd-app .smd-btn-primary {
+  @apply border-scout-green bg-scout-green px-4 py-2 text-white hover:bg-scout-dark;
+}
+.smd-app .smd-row {
+  @apply flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-slate-300 bg-white px-3 py-2 shadow-sm;
+}
+.smd-app .smd-row-before {
+  @apply border-t-4 border-t-blue-600;
+}
+.smd-app .smd-row-inside {
+  @apply bg-scout-light outline-2 outline-scout-green;
+}
+.smd-app .smd-badge {
+  @apply rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900;
+}
+/* The dashboard gives every list item a bottom margin; the rows are spaced by the list itself. */
+.smd-app li {
+  @apply m-0;
+}
