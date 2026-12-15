@@ -1,0 +1,38 @@
+/*
+ * "important" lets these classes win inside the WordPress dashboard, whose own stylesheet
+ * would otherwise restyle every button, field and link.
+ */
+@import "tailwindcss" important;
+
+@theme {
+  --color-scout-green: #025600;
+  --color-scout-dark: #013e00;
+  --color-scout-light: #e6efe5;
+}
+
+/*
+ * The screen's own building blocks. They are written outside any layer and under .smt-app,
+ * so the dashboard's stylesheet (which styles every a, input and select) does not override them.
+ */
+.smt-app .smt-btn {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-sm hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50;
+}
+.smt-app .smt-btn-primary {
+  @apply border-scout-green bg-scout-green text-white hover:bg-scout-dark;
+}
+.smt-app .smt-btn-danger {
+  @apply border-red-700 bg-white text-red-800 hover:bg-red-50;
+}
+.smt-app .smt-input {
+  @apply rounded-md border border-slate-400 bg-white px-2.5 py-1.5 text-sm text-slate-900 shadow-sm focus-visible:outline-2 focus-visible:outline-blue-600;
+}
+.smt-app .smt-card {
+  /* No width limit: the dashboard's small cards (assets/pages.css) share the class name and have one. */
+  @apply max-w-none min-w-0 rounded-lg border border-slate-300 bg-white p-4 shadow-sm;
+}
+.smt-app .smt-chip {
+  @apply inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800;
+}
+.smt-app .smt-label {
+  @apply mb-1 block text-xs font-semibold text-slate-700;
+}

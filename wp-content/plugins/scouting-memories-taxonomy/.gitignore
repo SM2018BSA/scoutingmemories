@@ -1,0 +1,6 @@
+# Only what a developer installs to build or test. Everything the website needs is committed:
+# vendor/ (Action Scheduler) and assets/admin/ (the built screen file).
+/admin/node_modules/
+/tests/vendor/
+/tests/.phpunit.result.cache
+/tests/.phpunit.cache/

@@ -1,0 +1,44 @@
+/* Scouting Memories Taxonomy: the plain dashboard pages. */
+.smt-cards { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+.smt-card { background: #fff; border: 1px solid #c3c4c7; border-radius: 4px; padding: 12px 16px; min-width: 280px; max-width: 420px; }
+/* On the shared Dashboard another plugin may draw the row of cards: keep a gap above this one. */
+.smt-card { margin-top: 20px; }
+.smt-cards > .smt-card { margin-top: 0; }
+.smt-card h2 { margin: 0 0 8px; font-size: 16px; }
+.smt-card ul { margin: 0 0 12px; }
+.smt-page .smt-table td, .smt-page .smt-table th { vertical-align: top; }
+.smt-page .smt-buttons form { display: inline-block; margin: 0 4px 4px 0; }
+/* A long button stays inside its column on a narrow screen. */
+.smt-page .smt-buttons form { max-width: 100%; }
+.smt-page .smt-buttons .button { max-width: 100%; padding: 10px 12px; white-space: normal; line-height: 1.3; }
+.smt-page .smt-buttons details { margin: 4px 0; }
+.smt-page .smt-buttons details form { display: block; margin-top: 4px; }
+.smt-page .smt-buttons details label { display: block; margin-top: 4px; }
+.smt-page .smt-buttons details .button { display: block; margin-top: 4px; }
+.smt-page .smt-filter { margin: 12px 0; }
+.smt-page .smt-form { max-width: 720px; }
+.smt-state { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+.smt-state-candidate { background: #fcf0c3; color: #614200; }
+.smt-state-approved { background: #d5f0d9; color: #0a4b16; }
+.smt-state-deprecated { background: #e2e4e7; color: #3c434a; }
+.smt-tree { list-style: disc; margin: 4px 0 4px 22px; }
+/* The dictionary's list: fixed column widths, so long names and web addresses wrap inside their own column. */
+.smt-page .smt-entries { table-layout: fixed; }
+.smt-page .smt-entries td, .smt-page .smt-entries th { overflow-wrap: anywhere; }
+.smt-page .smt-entries .smt-col-tick { width: 2.2em; }
+.smt-page .smt-entries .smt-col-entry { width: 19%; }
+.smt-page .smt-entries .smt-col-words { width: 29%; }
+.smt-page .smt-entries .smt-col-sources { width: 21%; }
+.smt-page .smt-entries .smt-col-state { width: 9%; }
+.smt-page .smt-entries .smt-col-buttons { width: 20%; }
+.smt-page .smt-entries code { white-space: normal; }
+.smt-page .smt-buttons input[type="text"], .smt-page .smt-buttons select { max-width: 100%; }
+.smt-page .smt-bulk { margin: 12px 0 8px; padding: 8px 12px; background: #fff; border: 1px solid #c3c4c7; border-radius: 4px; }
+.smt-page .smt-bulk .description { display: block; margin-top: 4px; }
+.smt-page .smt-table { max-width: 100%; }
+/* What the last pressed button did. */
+.smt-note { margin: 12px 0; padding: 1px 12px; background: #fff; border: 1px solid #c3c4c7; border-left-width: 4px; border-radius: 2px; font-size: 14px; }
+.smt-note p { margin: 8px 0; }
+.smt-note-ok { border-left-color: #00a32a; }
+.smt-note-error { border-left-color: #d63638; background: #fcf0f1; }
+.smt-page .smt-no-rule { margin: 6px 0 0; padding: 4px 8px; background: #fcf0c3; color: #3c2a00; border-radius: 4px; font-size: 12px; line-height: 1.4; }

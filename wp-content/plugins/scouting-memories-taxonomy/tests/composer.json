@@ -1,0 +1,10 @@
+{
+	"name": "scouting-memories/taxonomy-tests",
+	"description": "Unit tests of the Scouting Memories Taxonomy plugin's Domain code. Installed by a developer only; never needed by the website.",
+	"require-dev": {
+		"phpunit/phpunit": "^10.5"
+	},
+	"config": {
+		"sort-packages": true
+	}
+}
