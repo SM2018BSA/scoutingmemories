@@ -23,6 +23,13 @@ $smem_column = 'w-full px-3 md:w-9/12 lg:w-8/12 xl:w-7/12 2xl:w-5/12';
 // One tab card: the old 14em-wide Bootstrap card, with a ring when its radio has the keyboard.
 $smem_card = Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::CARD, 'w-[14em] max-w-full cursor-pointer' );
 
+// The fourth card, after How To Guides, leads to the Explore pages (Scouting Memories
+// Discovery). It shows only while that plugin is switched on, so it never leads to a missing
+// page. On a wide screen it sits centred on its own row under the three, at the same size:
+// four in one row would make every card too narrow for its words.
+$smem_explore = post_type_exists( 'sm_collection' );
+$smem_cell    = 'flex justify-center p-4 lg:w-1/3';
+
 get_header();
 ?>
 
@@ -52,45 +59,43 @@ get_header();
 					</div>
 				</div>
 
-				<?php
-				// The way into the Explore pages (Scouting Memories Discovery). Shown only while
-				// that plugin is switched on, so the button never leads to a missing page.
-				if ( post_type_exists( 'sm_collection' ) ) :
-					?>
-					<div class="<?php echo esc_attr( $smem_column ); ?> mb-4 text-center">
-						<a href="<?php echo esc_url( home_url( '/explore/' ) ); ?>"
-							class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::BTN, Scouting_Memories_2026_UI::BTN_PRIMARY, 'px-6 py-2' ) ); ?>"><?php esc_html_e( 'Explore', 'scouting-memories-2026' ); ?></a>
-					</div>
-				<?php endif; ?>
-
 				<div class="group/front <?php echo esc_attr( $smem_column ); ?>">
 
 					<input class="sr-only" type="radio" name="front-pane" id="front-about" checked>
 					<input class="sr-only" type="radio" name="front-pane" id="front-search">
 					<input class="sr-only" type="radio" name="front-pane" id="front-video">
 
-					<ul class="mb-4 flex list-none flex-col flex-wrap pl-0 lg:flex-row">
-						<li class="flex justify-center p-4 lg:w-1/3">
+					<ul class="mb-4 flex list-none flex-col flex-wrap justify-center pl-0 lg:flex-row">
+						<li class="<?php echo esc_attr( $smem_cell ); ?>">
 							<label for="front-about" class="<?php echo esc_attr( $smem_card ); ?> group-has-[#front-about:checked]/front:bg-blue group-has-[#front-about:checked]/front:text-white group-has-[#front-about:focus-visible]/front:outline-3 group-has-[#front-about:focus-visible]/front:outline-offset-3 group-has-[#front-about:focus-visible]/front:outline-brand">
 								<span class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::CARD_BODY, 'block' ) ); ?>">
 									<span class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::H5, 'block text-center' ) ); ?>"><?php esc_html_e( 'Who We Are and What We’re Doing', 'scouting-memories-2026' ); ?></span>
 								</span>
 							</label>
 						</li>
-						<li class="flex justify-center p-4 lg:w-1/3">
+						<li class="<?php echo esc_attr( $smem_cell ); ?>">
 							<label for="front-search" class="<?php echo esc_attr( $smem_card ); ?> group-has-[#front-search:checked]/front:bg-blue group-has-[#front-search:checked]/front:text-white group-has-[#front-search:focus-visible]/front:outline-3 group-has-[#front-search:focus-visible]/front:outline-offset-3 group-has-[#front-search:focus-visible]/front:outline-brand">
 								<span class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::CARD_BODY, 'block' ) ); ?>">
 									<span class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::H5, 'block text-center' ) ); ?>"><?php esc_html_e( 'Search Memories', 'scouting-memories-2026' ); ?></span>
 								</span>
 							</label>
 						</li>
-						<li class="flex justify-center p-4 lg:w-1/3">
+						<li class="<?php echo esc_attr( $smem_cell ); ?>">
 							<label for="front-video" class="<?php echo esc_attr( $smem_card ); ?> group-has-[#front-video:checked]/front:bg-blue group-has-[#front-video:checked]/front:text-white group-has-[#front-video:focus-visible]/front:outline-3 group-has-[#front-video:focus-visible]/front:outline-offset-3 group-has-[#front-video:focus-visible]/front:outline-brand">
 								<span class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::CARD_BODY, 'block' ) ); ?>">
 									<span class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::H5, 'block text-center' ) ); ?>"><?php esc_html_e( 'How To Guides', 'scouting-memories-2026' ); ?></span>
 								</span>
 							</label>
 						</li>
+						<?php if ( $smem_explore ) : ?>
+							<li class="<?php echo esc_attr( $smem_cell ); ?>">
+								<a href="<?php echo esc_url( home_url( '/explore/' ) ); ?>" class="<?php echo esc_attr( $smem_card ); ?> text-ink no-underline focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-brand">
+									<span class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::CARD_BODY, 'block' ) ); ?>">
+										<span class="<?php echo esc_attr( Scouting_Memories_2026_UI::classes( Scouting_Memories_2026_UI::H5, 'block text-center' ) ); ?>"><?php esc_html_e( 'Explore', 'scouting-memories-2026' ); ?></span>
+									</span>
+								</a>
+							</li>
+						<?php endif; ?>
 					</ul>
 
 					<div class="mx-auto w-full px-3 sm:max-md:max-w-page-sm">
