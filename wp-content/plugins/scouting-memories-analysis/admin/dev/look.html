@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Card Discovery Laboratory (a look at it on this computer)</title>
+		<!--
+			The page as it looks in the dashboard, with a made-up server (mock.ts) and a handful
+			of made-up candidates. Make its files with "npm run look" in the admin folder, then
+			open this file in a browser. WordPress's own dashboard style sheets are read from
+			this site's copy of WordPress, so buttons and fields look as they do in the dashboard.
+			Add ?discovery to the address to see it with Discovery switched on, ?readonly to see
+			it as a person who may not decide (or make one file of each look with dev/inline.py).
+			Nothing here is part of the plugin's built files.
+		-->
+		<link rel="stylesheet" href="../../../../../wp-admin/css/common.css" />
+		<link rel="stylesheet" href="../../../../../wp-admin/css/forms.css" />
+		<link rel="stylesheet" href="../../../../../wp-includes/css/buttons.css" />
+		<link rel="stylesheet" href="./dist/look.css" />
+		<style>
+			body { margin: 0; background: #f0f0f1; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; }
+			.wrap { margin: 10px 20px; }
+		</style>
+	</head>
+	<body class="wp-core-ui">
+		<div class="wrap">
+			<h1>Card Discovery Laboratory</h1>
+			<p class="description" style="max-width: 60em">The candidates the newest finished scan found, with what speaks for each. Approving a subject or a rule hands it to the historical dictionary as a candidate entry or a draft rule; nothing is published, no memory is filed and no memory is changed from this page.</p>
+			<div id="sma-laboratory" class="sma-lab"></div>
+		</div>
+		<script src="./dist/look.js"></script>
+	</body>
+</html>

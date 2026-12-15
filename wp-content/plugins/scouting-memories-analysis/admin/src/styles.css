@@ -1,0 +1,247 @@
+/*
+ * The Card Discovery Laboratory. Tailwind's utilities, without its page-wide reset: the
+ * page sits inside the WordPress dashboard, whose own styles must stay as they are.
+ * "important" lets a utility win over the dashboard's rules for p, a, button and h2.
+ */
+@layer theme, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) important source(none);
+
+/* Only this folder is read for class names: nothing is guessed from other files. */
+@source "./**/*.{vue,ts}";
+
+.sma-lab {
+	--sma-line: #c3c4c7;
+	--sma-soft: #f6f7f7;
+	--sma-ink: #1d2327;
+	--sma-quiet: #50575e;
+	--sma-blue: #2271b1;
+	--sma-green: #00713a;
+	--sma-red: #b32d2e;
+	--sma-amber: #8a5300;
+	color: var(--sma-ink);
+	font-size: 13px;
+	line-height: 1.5;
+	margin-top: 12px;
+}
+
+.sma-lab *,
+.sma-lab *::before,
+.sma-lab *::after {
+	box-sizing: border-box;
+}
+
+.sma-lab .sma-panel {
+	background: #fff;
+	border: 1px solid var(--sma-line);
+	border-radius: 4px;
+}
+
+.sma-lab .sma-heading {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--sma-ink);
+}
+
+.sma-lab .sma-quiet {
+	color: var(--sma-quiet);
+}
+
+.sma-lab .sma-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 1px 8px;
+	border-radius: 999px;
+	border: 1px solid var(--sma-line);
+	background: var(--sma-soft);
+	font-size: 12px;
+	line-height: 1.6;
+	white-space: nowrap;
+}
+
+.sma-lab .sma-chip[data-state="approved"] {
+	border-color: #9fc5e8;
+	background: #f0f6fc;
+	color: #0a4b78;
+}
+
+.sma-lab .sma-chip[data-state="sent"] {
+	border-color: #9bd3b1;
+	background: #edfaef;
+	color: var(--sma-green);
+}
+
+.sma-lab .sma-chip[data-verdict="recommended"],
+.sma-lab .sma-chip[data-needs="approved"] {
+	border-color: #9bd3b1;
+	background: #edfaef;
+	color: var(--sma-green);
+}
+
+.sma-lab .sma-chip[data-verdict="not_enough"],
+.sma-lab .sma-chip[data-verdict="missing"],
+.sma-lab .sma-chip[data-verdict="waits"],
+.sma-lab .sma-chip[data-needs="not_asked"] {
+	border-color: #e0c58a;
+	background: #fcf9e8;
+	color: var(--sma-amber);
+}
+
+.sma-lab .sma-chip[data-collection="published"] {
+	border-color: #9bd3b1;
+	background: #edfaef;
+	color: var(--sma-green);
+}
+
+.sma-lab .sma-chip[data-collection="draft"],
+.sma-lab .sma-chip[data-collection="unknown"] {
+	border-color: #e0c58a;
+	background: #fcf9e8;
+	color: var(--sma-amber);
+}
+
+.sma-lab .sma-chip[data-collection="gone"] {
+	border-color: #e6a8a8;
+	background: #fcf0f1;
+	color: #8a2424;
+}
+
+.sma-lab .sma-chip[data-needs="proposed"] {
+	border-color: #9fc5e8;
+	background: #f0f6fc;
+	color: #0a4b78;
+}
+
+.sma-lab .sma-chip[data-state="rejected"] {
+	border-color: #e6a8a8;
+	background: #fcf0f1;
+	color: var(--sma-red);
+}
+
+.sma-lab .sma-row {
+	display: block;
+	width: 100%;
+	padding: 10px 12px;
+	border: 0;
+	border-bottom: 1px solid #e2e4e7;
+	background: #fff;
+	text-align: left;
+	cursor: pointer;
+	color: inherit;
+	font: inherit;
+}
+
+.sma-lab .sma-row:hover {
+	background: var(--sma-soft);
+}
+
+.sma-lab .sma-row[aria-current="true"] {
+	background: #f0f6fc;
+	box-shadow: inset 4px 0 0 var(--sma-blue);
+}
+
+.sma-lab .sma-row:focus-visible,
+.sma-lab .sma-tab:focus-visible {
+	outline: 2px solid var(--sma-blue);
+	outline-offset: -2px;
+}
+
+.sma-lab .sma-score {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 34px;
+	height: 24px;
+	padding: 0 6px;
+	border-radius: 4px;
+	background: var(--sma-ink);
+	color: #fff;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.sma-lab .sma-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0;
+	border-bottom: 1px solid var(--sma-line);
+}
+
+.sma-lab .sma-tab {
+	padding: 8px 14px;
+	border: 0;
+	border-bottom: 3px solid transparent;
+	background: none;
+	color: var(--sma-quiet);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.sma-lab .sma-tab[data-state="active"] {
+	border-bottom-color: var(--sma-blue);
+	color: var(--sma-ink);
+}
+
+.sma-lab .sma-notice {
+	margin: 0;
+	padding: 8px 12px;
+	border-left: 4px solid var(--sma-blue);
+	background: #f0f6fc;
+}
+
+.sma-lab .sma-notice[data-kind="error"] {
+	border-left-color: var(--sma-red);
+	background: #fcf0f1;
+}
+
+.sma-lab .sma-notice[data-kind="done"] {
+	border-left-color: var(--sma-green);
+	background: #edfaef;
+}
+
+.sma-lab .sma-notice[data-kind="wait"] {
+	border-left-color: var(--sma-amber);
+	background: #fcf9e8;
+}
+
+.sma-lab .sma-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.sma-lab .sma-table th,
+.sma-lab .sma-table td {
+	padding: 6px 8px;
+	border-bottom: 1px solid #e2e4e7;
+	text-align: left;
+	vertical-align: top;
+}
+
+.sma-lab .sma-table th {
+	font-weight: 600;
+	color: var(--sma-quiet);
+}
+
+.sma-lab .sma-num {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.sma-lab .sma-card {
+	max-width: 360px;
+	padding: 16px;
+	border: 1px solid var(--sma-line);
+	border-radius: 8px;
+	background: #fff;
+	box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+.sma-lab .sma-icon {
+	width: 16px;
+	height: 16px;
+	flex: none;
+}
