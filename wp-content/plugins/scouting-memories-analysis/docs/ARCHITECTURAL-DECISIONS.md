@@ -733,3 +733,17 @@ its conditions, so a collection made of conditions was missing from the overlap.
   record. The candidates and the recommended hierarchy both use it.
 - `tests/site.php` checks that each set is as large as Discovery's own `public_count()`, and
   compares what every candidate shares with the memories WordPress finds itself.
+
+## A-54 A single name is never a card of its own
+
+Decided 2026-12-15 by the owner: "General Herkimer Council" sat beside Councils by State, by
+Historical Period and Active and Former, and "makes no sense at all". A single name never
+sits among navigation cards; it is reached through its group (its state) or the General
+Index.
+
+- The Recommended hierarchy builds no line for one dominating council, camp or lodge any
+  more. `Domain\Coverage\Concentration` and the setting `together_share` are gone with it.
+- Every draft is sent with `featured` false. Decisions kept for the old lines
+  (`featured-…`) stay in the table; with no line of that key they are not shown.
+- The report **Coverage by name** still says when one name holds a large share; that is a
+  sentence, not a recommendation.

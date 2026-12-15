@@ -103,7 +103,6 @@ return array(
 		'kinds'               => array( 'council', 'camp', 'lodge', 'state', 'sm_subject' ), // Names are counted for these.
 		'max_decades'         => 3,    // A memory whose years touch more decades than this is counted once, under "several periods".
 		'concentration_share' => 0.25, // From this share of the memories of its kind, one name "holds a large share".
-		'together_share'      => 0.8,  // Dominating names "sit on the same memories" when this share of the smallest of them is shared.
 	),
 
 	// The Recommended hierarchy. The lines it examines are in config/hierarchy-candidates.php.

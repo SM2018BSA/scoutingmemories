@@ -23,10 +23,10 @@ try {
 		console.log('  line    ' + row);
 	}
 	const page_text = squash(await page.locator('.sma-lab').innerText());
-	check(`${AS}: the count line says what the collections are now: ` + counts.split('·').pop().trim(), /22 collections made: 22 published\.$/.test(counts) && /23 approved/.test(counts));
-	check(`${rows.length} lines in the tree: 26 are marked "Published" (the 22 made from here and the four main cards), 23 "Approved"; one is not decided yet`, rows.length === 46 && marked('Published') === 26 && marked('Approved') === 23);
+	check(`${AS}: the count line says what the collections are now: ` + counts.split('·').pop().trim(), /19 collections made: 19 published\.$/.test(counts) && /23 approved/.test(counts) && !/Herkimer|Kamargo|Camp Russell/.test(page_text));
+	check(`${rows.length} lines in the tree: 23 are marked "Published" (the 19 made from here and the four main cards), 23 "Approved"; one is not decided yet; no line for a single name`, rows.length === 43 && marked('Published') === 23 && marked('Approved') === 23);
 	check('The 19 approved single jamborees say where they are: 6 shown inside “National Jamborees”, 13 not listed there now', marked('shown inside “National Jamborees”, no collection of its own') === 6 && marked('not listed in “National Jamborees” now: it holds no public memory') === 13);
-	check('Every published line shows both numbers and which is which', marked('The scan found') === 26 && marked('visitors see') === 26);
+	check('Every published line shows both numbers and which is which', marked('The scan found') === 23 && marked('visitors see') === 23);
 	check('20 lines are kept though the newest scan found too little: ' + counts, squash(await page.locator('[data-sma="kept-count"]').innerText()) === '20');
 	const stale = ['made as drafts', 'published already', 'Sent on', 'once lines are approved', 'No line is approved', 'Nothing here is on the website'].filter((words) => page_text.includes(words));
 	check('No sentence of the old kind is on the tab (what was true when a button was pressed)', stale.length === 0, stale.join(' | '));

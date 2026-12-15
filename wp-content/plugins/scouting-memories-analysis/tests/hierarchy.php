@@ -540,12 +540,8 @@ try {
 	sma_check( 'It can be approved like any other line; it needs no subject, so nothing goes to the dictionary', 200 === $sma_response->get_status() && 'approved' === $sma_response->get_data()['line']['status'] && 2 === count( $sma_taxonomy->calls ) );
 
 	echo "Create the draft collections: parents first\n";
-	$sma_featured = '';
-	foreach ( $sma_lines as $sma_key => $sma_one ) {
-		if ( 0 === strpos( $sma_key, 'featured-lodge-' ) ) {
-			$sma_featured = $sma_key;
-		}
-	}
+	$sma_single = array_filter( array_keys( $sma_lines ), static fn( string $sma_key ): bool => 0 === strpos( $sma_key, 'featured-' ) || 'featured' === ( $sma_lines[ $sma_key ]['details']['examine'] ?? '' ) );
+	sma_check( 'No line is a card for one name (a council, camp or lodge): such a name is reached through its group or the General Index', array() === $sma_single, implode( ', ', $sma_single ) );
 	$sma_discovery->version = '1.2.0';
 	$sma_response           = sma_call( 'POST', '/hierarchy/drafts' );
 	sma_check( 'While Discovery follows contract 1.2.0 nothing is made, and the answer says which version is needed', 200 !== $sma_response->get_status() && array() === $sma_discovery->drafts && false !== strpos( $sma_response->get_data()['errors'][0]['message'], '1.3.0' ), wp_json_encode( $sma_response->get_data() ) );
@@ -557,7 +553,6 @@ try {
 	$sma_oa       = (int) ( $sma_lines['order-of-the-arrow']['exists_as']['collection_id'] ?? 0 );
 	sma_check( 'First press: "Conclaves" is made inside the published "Order of the Arrow"; the line under an unapproved line waits', 200 === $sma_response->get_status() && array( 'conclaves' ) === array_column( $sma_data['made'], 'key' ) && $sma_oa > 0 && $sma_oa === ( $sma_discovery->drafts[9101]['parent_collection_id'] ?? 0 ) && array( $sma_own ) === array_column( $sma_data['waiting'], 'key' ) && false !== strpos( $sma_data['message'], 'Read each draft before you publish it' ) && false !== strpos( $sma_data['message'], 'Lodge Memories' ), wp_json_encode( $sma_data ) );
 	sma_call( 'POST', '/hierarchy/lines/lodge-memories/decision', array( 'decision' => 'approved' ) );
-	sma_call( 'POST', '/hierarchy/lines/' . $sma_featured . '/decision', array( 'decision' => 'approved' ) );
 	sma_call( 'POST', '/hierarchy/lines/order-of-the-arrow/decision', array( 'decision' => 'approved' ) );
 	sma_call( 'POST', '/hierarchy/lines/councils-by-state/decision', array( 'decision' => 'approved' ) );
 	sma_call( 'POST', '/hierarchy/lines/council-memories/decision', array( 'decision' => 'approved' ) );
@@ -565,20 +560,19 @@ try {
 	$sma_data     = $sma_response->get_data();
 	$sma_made     = array_column( $sma_data['made'] ?? array(), null, 'key' );
 	$sma_order    = array_flip( array_column( $sma_data['made'] ?? array(), 'key' ) );
-	sma_check( 'Second press: each parent is made before the lines under it ("Lodge Memories" before its two, "Council Memories" before "Councils by State")', 200 === $sma_response->get_status() && 5 === count( $sma_made ) && isset( $sma_order[ $sma_featured ], $sma_order[ $sma_own ], $sma_order['councils-by-state'] ) && $sma_order['lodge-memories'] < min( $sma_order[ $sma_featured ], $sma_order[ $sma_own ] ) && $sma_order['council-memories'] < $sma_order['councils-by-state'], wp_json_encode( array_column( $sma_data['made'] ?? array(), 'key' ) ) );
+	sma_check( 'Second press: each parent is made before the lines under it ("Lodge Memories" before the hand-written line, "Council Memories" before "Councils by State")', 200 === $sma_response->get_status() && 4 === count( $sma_made ) && isset( $sma_order[ $sma_own ], $sma_order['councils-by-state'] ) && $sma_order['lodge-memories'] < $sma_order[ $sma_own ] && $sma_order['council-memories'] < $sma_order['councils-by-state'], wp_json_encode( array_column( $sma_data['made'] ?? array(), 'key' ) ) );
 	$sma_parent = (int) ( $sma_made['lodge-memories']['collection_id'] ?? 0 );
-	sma_check( 'Each child carries the number of its parent\'s collection; the parent sits in the published "Order of the Arrow"', $sma_parent > 0 && $sma_oa === $sma_discovery->drafts[ $sma_parent ]['parent_collection_id'] && $sma_parent === $sma_discovery->drafts[ $sma_made[ $sma_featured ]['collection_id'] ]['parent_collection_id'] && $sma_parent === $sma_discovery->drafts[ $sma_made[ $sma_own ]['collection_id'] ]['parent_collection_id'] );
+	sma_check( 'Each child carries the number of its parent\'s collection; the parent sits in the published "Order of the Arrow"', $sma_parent > 0 && $sma_oa === $sma_discovery->drafts[ $sma_parent ]['parent_collection_id'] && $sma_parent === $sma_discovery->drafts[ $sma_made[ $sma_own ]['collection_id'] ]['parent_collection_id'] );
 	sma_check( '"Order of the Arrow" is not made again: a collection with that name is published', array( 'order-of-the-arrow' ) === array_column( $sma_data['there'], 'key' ) && ! in_array( 'Order of the Arrow', array_column( $sma_discovery->drafts, 'title' ), true ) );
 	$sma_draft = $sma_discovery->drafts[ $sma_parent ];
 	sma_check( 'A draft carries the fields of contract 5.6, version 1.3.0', 'sm-hds/collection-recommendation/1' === $sma_draft['schema'] && 'secondary' === $sma_draft['placement'] && 'navigation_grid' === $sma_draft['presentation'] && 'lodge' === $sma_draft['source']['entity_type'] && 'hide' === $sma_draft['when_empty'] && true === $sma_draft['directory_link'] && true === $sma_draft['search_box'] && is_bool( $sma_draft['inherit_parent_source'] ) && false === $sma_draft['featured'], wp_json_encode( $sma_draft ) );
 	$sma_draft = $sma_discovery->drafts[ $sma_made['councils-by-state']['collection_id'] ];
 	sma_check( 'A grouping is sent as names in groups: councils, by state, under the draft of "Council Memories"', 'grouping' === $sma_draft['placement'] && 'grouped_directory' === $sma_draft['presentation'] && 'council' === $sma_draft['source']['entity_type'] && 'state' === $sma_draft['source']['group_by'] && 'name' === $sma_draft['source']['group_order'] && $sma_made['council-memories']['collection_id'] === $sma_draft['parent_collection_id'], wp_json_encode( $sma_draft ) );
-	$sma_draft = $sma_discovery->drafts[ $sma_made[ $sma_featured ]['collection_id'] ];
-	sma_check( 'The card of the name that holds most memories is a featured page of one name, with no card text (a historian writes it) and no reason in it', true === $sma_draft['featured'] && 'historical_entity' === $sma_draft['presentation'] && 'nested' === $sma_draft['placement'] && '' === $sma_draft['description'], wp_json_encode( $sma_draft ) );
+	sma_check( 'No draft is a featured page of one name', array() === array_filter( $sma_discovery->drafts, static fn( array $sma_one ): bool => false !== $sma_one['featured'] ) );
 	$sma_draft = $sma_discovery->drafts[ $sma_made[ $sma_own ]['collection_id'] ];
 	sma_check( 'The hand-written line lists by conditions on terms the memories carry, and expects the number counted by hand', 2 === count( $sma_draft['source']['conditions'] ) && $sma_hand === $sma_draft['expected_public_count'] && 'content_listing' === $sma_draft['presentation'] );
-	sma_check( 'The lines are "Sent on" with the number of their draft, and stay so when the tree is worked out again', 'sent' === $sma_store->line( $sma_run_id, 'lodge-memories' )['status'] && 'collection:' . $sma_parent === $sma_store->line( $sma_run_id, 'lodge-memories' )['sent_ref'] && null === $sma_services->hierarchy_builder()->build( $sma_run ) && 'sent' === $sma_store->line( $sma_run_id, $sma_featured )['status'] && 'sent' === $sma_store->line( $sma_run_id, 'conclaves' )['status'] );
-	sma_check( 'Pressed again with nothing waiting: nothing is made, and the answer says so', 409 === ( $sma_response = sma_call( 'POST', '/hierarchy/drafts' ) )->get_status() && 6 === count( $sma_discovery->drafts ) && false !== strpos( $sma_response->get_data()['errors'][0]['message'], 'No approved line is waiting' ) );
+	sma_check( 'The lines are "Sent on" with the number of their draft, and stay so when the tree is worked out again', 'sent' === $sma_store->line( $sma_run_id, 'lodge-memories' )['status'] && 'collection:' . $sma_parent === $sma_store->line( $sma_run_id, 'lodge-memories' )['sent_ref'] && null === $sma_services->hierarchy_builder()->build( $sma_run ) && 'sent' === $sma_store->line( $sma_run_id, $sma_own )['status'] && 'sent' === $sma_store->line( $sma_run_id, 'conclaves' )['status'] );
+	sma_check( 'Pressed again with nothing waiting: nothing is made, and the answer says so', 409 === ( $sma_response = sma_call( 'POST', '/hierarchy/drafts' ) )->get_status() && 5 === count( $sma_discovery->drafts ) && false !== strpos( $sma_response->get_data()['errors'][0]['message'], 'No approved line is waiting' ) );
 	sma_check( 'A line that was sent on can no longer be changed or removed here', 409 === sma_call( 'POST', '/hierarchy/lines/conclaves/decision', array( 'decision' => 'new' ) )->get_status() && 409 === sma_call( 'POST', '/hierarchy/lines/' . $sma_own . '/remove' )->get_status() );
 
 	echo "Removing a hand-written line, and the smallest sub-collection\n";

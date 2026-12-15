@@ -77,14 +77,13 @@ final class Config {
 		return self::section( 'candidates' );
 	}
 
-	/** @return array{kinds:string[],max_decades:int,concentration_share:float,together_share:float} */
+	/** @return array{kinds:string[],max_decades:int,concentration_share:float} */
 	public static function coverage(): array {
 		$found = self::section( 'coverage' );
 		return array(
 			'kinds'               => array_map( 'strval', (array) ( $found['kinds'] ?? array() ) ),
 			'max_decades'         => max( 1, (int) ( $found['max_decades'] ?? 3 ) ),
 			'concentration_share' => (float) ( $found['concentration_share'] ?? 0.25 ),
-			'together_share'      => (float) ( $found['together_share'] ?? 0.8 ),
 		);
 	}
 

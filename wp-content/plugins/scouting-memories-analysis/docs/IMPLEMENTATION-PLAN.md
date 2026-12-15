@@ -72,9 +72,9 @@ every test. See `README.md` and `docs/STATUS.md`.
 
 ### 1.5 Concentration
 
-- `Domain\Coverage\Concentration`: says it when one name holds a large share of the
-  memories of its kind (setting `concentration_share`, default 0.25), and when several such
-  names sit on the same memories (General Herkimer Council, Camp Russell and Kamargo Lodge).
+- The report **Coverage by name** says it when one name holds a large share of the memories
+  of its kind (setting `concentration_share`, default 0.25). That is a sentence only: a
+  single name is never recommended as a card of its own (decision A-54).
 
 ### 1.6 Two reports on the page Archive Analysis
 
@@ -100,7 +100,7 @@ every test. See `README.md` and `docs/STATUS.md`.
   it), `registry_fact` (a fact only the index could hold: active or former, mergers).
 - `config/analysis-configuration.php`, key `hierarchy`: **Smallest sub-collection** (5),
   the share from which two siblings are flagged as much the same (0.6), the share from which
-  one name is featured (0.25), how many supporting memories are shown (20).
+  one name "holds a large share" in the report (0.25), how many supporting memories are shown (20).
 - **Smallest sub-collection** is a third number on the tab **Settings**.
 
 ### 2.2 How a recommendation is reached (deterministic, shown on the screen)
@@ -119,8 +119,8 @@ every test. See `README.md` and `docs/STATUS.md`.
    and only when it gives at least two groups.
 4. `SiblingOverlap`: a sibling that shares most of its memories with another is flagged,
    not dropped.
-5. `Concentration`: a name that dominates its kind is recommended as a featured
-   sub-collection of its own.
+5. A single name (one council, camp or lodge) is never a line of its own, however many
+   memories it holds: it is reached through its group or the General Index (A-54).
 6. `PresentationChooser` (contract 5.8): sub-collections → `navigation_grid`; names with a
    grouping → `grouped_directory`; editions of an approved event → `event_series`; memories
    defined by terms or conditions → `content_listing`; a parent with children and memories

@@ -55,10 +55,10 @@ Test results, on the code as it is now (2026-12-14):
 
 | Test | Result |
 |---|---|
-| `tests/unit.php` | 243 of 243 |
+| `tests/unit.php` | 239 of 239 |
 | `tests/laboratory.php` | 124 of 124 |
 | `tests/site.php` (quick scans) | 94 of 94 |
-| `tests/hierarchy.php` | 112 of 112 |
+| `tests/hierarchy.php` | 113 of 113 |
 | `tests/discovery-tree-handoff.php` (the real Discovery plugin, 1.3.0; three drafts of its own made and removed beside the real data; draft, removed and made again) | 17 of 17 |
 | `tests/clicks-hierarchy.mjs` (the tab, in Edge, as `smtest_historian`, on a line of its own) | 45 of 45 |
 | `tests/clicks-rule-note.mjs` | 4 of 4 |
@@ -165,7 +165,6 @@ memories; "+n" is the passing mentions counted apart.
 |---|---|---|
 | **Council, District and Troop Memories** (published, 6877) | recommended | 1,731 |
 | Council Memories (cards) | recommended | 1,721 |
-| General Herkimer Council (featured name) | recommended | 851 |
 | Councils by State (51 groups) | recommended | 1,719 |
 | Council Awards and Recognition | recommended | 78 (+400) |
 | Councils by Historical Period (12 decades; they share most memories, and the line says so) | recommended | 1,719 through names on record |
@@ -176,7 +175,6 @@ memories; "+n" is the passing mentions counted apart.
 | District Memories | not enough yet | 4 (+318) |
 | **Order of the Arrow** (published, 6881) | recommended | 1,457 |
 | Lodge Memories (names in groups by state) | recommended | 1,455 |
-| Kamargo Lodge (featured name) | recommended | 855 |
 | Insignia and Memorabilia | recommended | 438 |
 | Order of the Arrow Awards and Recognition | recommended | 52 (+404) |
 | Conclaves | recommended | 47 (+273) |
@@ -186,7 +184,6 @@ memories; "+n" is the passing mentions counted apart.
 | Chapters | data that is missing | 0 (+322) |
 | **Summer Camp Memories** (published, 6876) | recommended | 1,144 |
 | Camps by State (25 groups) | recommended | 1,143 |
-| Camp Russell (featured name) | recommended | 843 |
 | Camp Memorabilia | recommended | 505 |
 | Camp Staff Memories | recommended | 134 (+106) |
 | Camp Publications | recommended | 71 (+13) |
@@ -308,3 +305,9 @@ A-53). After the filings of 2026-12-14 (467 links) these numbers of the scan and
 same: Sections and Regions 47, Troop and Unit Memories 67, Camporees 19, National Conferences
 21. 50 memories are filed under Sections and Regions; three of them (5095, 5099, 6765) carry no
 lodge, and the collection lists only memories with a lodge.
+
+## No card for a single name (2026-12-15)
+
+The lines General Herkimer Council, Kamargo Lodge and Camp Russell are no longer recommended
+(decision A-54). Their collections 8000, 8008 and 8014 were set back to draft by Session 0;
+their old decisions stay in the table and are not shown.

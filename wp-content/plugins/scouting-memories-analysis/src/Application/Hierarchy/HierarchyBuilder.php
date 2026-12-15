@@ -5,14 +5,12 @@ use ScoutingMemories\Analysis\Application\Coverage\CollectionMembers;
 use ScoutingMemories\Analysis\Application\Coverage\SetResolver;
 use ScoutingMemories\Analysis\Config;
 use ScoutingMemories\Analysis\Domain\Coverage\Breakdown;
-use ScoutingMemories\Analysis\Domain\Coverage\Concentration;
 use ScoutingMemories\Analysis\Domain\Coverage\FilingRows;
 use ScoutingMemories\Analysis\Domain\Coverage\MemorySets;
 use ScoutingMemories\Analysis\Domain\Hierarchy\Presentation;
 use ScoutingMemories\Analysis\Domain\Hierarchy\SiblingOverlap;
 use ScoutingMemories\Analysis\Domain\Hierarchy\Verdict;
 use ScoutingMemories\Analysis\Domain\Recommendation\ProposalFactory;
-use ScoutingMemories\Analysis\Infrastructure\WordPress\CoverageStore;
 use ScoutingMemories\Analysis\Infrastructure\WordPress\HierarchyStore;
 use ScoutingMemories\Analysis\Infrastructure\WordPress\ManualStore;
 use ScoutingMemories\Analysis\Infrastructure\WordPress\RecommendationRepository;
@@ -38,7 +36,6 @@ if ( ! defined( 'ABSPATH' ) ) {
  *   Verdict         recommended, not enough yet, or data that is missing
  *   GroupingRule    when names may be put in groups
  *   SiblingOverlap  two lines under one parent that are much the same are flagged
- *   Concentration   a name that dominates its kind gets a card of its own
  *   Presentation    how the page would be shown
  */
 final class HierarchyBuilder {
@@ -54,7 +51,6 @@ final class HierarchyBuilder {
 	public function __construct(
 		private CandidateExaminer $examiner,
 		private SetResolver $sets,
-		private CoverageStore $coverage,
 		private HierarchyStore $store,
 		private RecommendationRepository $recommendations,
 		private ManualStore $manual,
@@ -79,7 +75,6 @@ final class HierarchyBuilder {
 		foreach ( $this->manual->all() as $written ) {
 			$this->walk( self::manual_line( $written ), $this->nodes[ $written['parent_key'] ] ?? null, $smallest );
 		}
-		$this->featured( $run_id, $smallest );
 		$this->found_by_the_scan( $run_id, $rules, $smallest );
 		$this->cards();
 		$this->present();
@@ -120,87 +115,6 @@ final class HierarchyBuilder {
 			return;
 		}
 		$this->children[ $node['parent_key'] ][] = $node['key'];
-	}
-
-	/**
-	 * A card of its own for a name that holds a large share of the memories of its kind, so
-	 * that it does not crowd out the other names.
-	 */
-	private function featured( int $run_id, int $smallest ): void {
-		$rules   = Config::coverage();
-		$leaders = array();
-		foreach ( array( 'council', 'camp', 'lodge' ) as $kind ) {
-			$parent = $this->home_of( $kind );
-			$names  = $this->sets->names( $kind );
-			$all    = MemorySets::distinct( $names );
-			if ( null === $parent || $all < 1 ) {
-				continue;
-			}
-			foreach ( Concentration::leaders( $names, $all, $rules['concentration_share'] ) as $name_key => $share ) {
-				$row   = $this->coverage->find( $run_id, $kind, (string) $name_key );
-				$set   = $names[ $name_key ];
-				$terms = array();
-				foreach ( $this->sets->slugs_of( $kind, (string) $name_key ) as $slug ) {
-					$terms[] = array(
-						'taxonomy' => $kind,
-						'slug'     => $slug,
-					);
-				}
-				$node              = $this->examiner->examine(
-					array(
-						'key'     => 'featured-' . $kind . '-' . ProposalFactory::entry_key( (string) $name_key ),
-						'title'   => ProposalFactory::title_case( (string) ( $row['label'] ?? $name_key ) ),
-						'examine' => 'featured',
-						'inherit' => false,
-					),
-					$this->nodes[ $parent ],
-					$smallest
-				);
-				$node['depth']     = (int) $this->nodes[ $parent ]['depth'] + 1;
-				$node['what']      = Presentation::IS_ONE;
-				$node['set']       = $set;
-				$node['scope']     = $set;
-				$node['featured']  = true;
-				$node['source']    = array(
-					'terms'       => $terms,
-					'match'       => 'any',
-					'entity_type' => '',
-				);
-				$node['verdict']   = Verdict::of( count( $set ), null, $smallest );
-				$node['reasons'][] = sprintf(
-					'%1$s of the %2$s public memories that carry a %3$s carry this one (%4$d%%). On a card of its own it does not crowd out the other %3$ss.',
-					number_format( count( $set ) ),
-					number_format( $all ),
-					$kind,
-					(int) round( 100 * $share )
-				);
-				$node['reasons'][] = 'It needs no new tagging: the memories already carry this term.';
-				$this->add( $node, true );
-				$leaders[ $node['key'] ] = $set;
-			}
-		}
-		$together = Concentration::together( array_values( $leaders ), $rules['together_share'] );
-		if ( $together > 0 ) {
-			$names = array_map( fn( string $key ): string => $this->nodes[ $key ]['title'], array_keys( $leaders ) );
-			foreach ( array_keys( $leaders ) as $key ) {
-				$this->nodes[ $key ]['reasons'][] = sprintf( '%s public memories carry %s together. These cards would show largely the same memories.', number_format( $together ), self::list_in_words( $names ) );
-			}
-		}
-	}
-
-	/** The line a featured name of a kind sits under: the line of that kind's names, or the parent of the first line about the kind. */
-	private function home_of( string $kind ): ?string {
-		$first = null;
-		foreach ( $this->nodes as $key => $node ) {
-			if ( $kind !== $node['entity_type'] ) {
-				continue;
-			}
-			if ( 'names' === $node['examine'] ) {
-				return (string) $key;
-			}
-			$first ??= '' !== $node['parent_key'] ? $node['parent_key'] : null;
-		}
-		return $first;
 	}
 
 	/** The scan's own strongest candidates that no examined line covers. */
@@ -302,8 +216,7 @@ final class HierarchyBuilder {
 	/** Where each line sits and how its page would be shown. */
 	private function present(): void {
 		foreach ( $this->nodes as $key => $node ) {
-			// A card for one dominating name is shown as a featured card in any mode: it is no collection to navigate to.
-			$has_children = (bool) array_filter( $this->recommended_under( (string) $key ), fn( string $child ): bool => empty( $this->nodes[ $child ]['featured'] ) );
+			$has_children = (bool) $this->recommended_under( (string) $key );
 			if ( in_array( $node['examine'], array( 'grouping', 'registry_fact' ), true ) ) {
 				$placement = 'grouping';
 			} else {
@@ -449,7 +362,8 @@ final class HierarchyBuilder {
 			'presentation'             => $node['presentation'],
 			'inherit_parent_source'    => (bool) $node['inherit'] && '' !== $node['parent_key'],
 			'when_empty'               => 'hide',
-			'featured'                 => ! empty( $node['featured'] ),
+			// A single name never sits among navigation cards: it is reached through its group or the General Index.
+			'featured'                 => false,
 			'directory_link'           => 'names' === $node['examine'],
 			'search_box'               => 'names' === $node['examine'],
 		);
@@ -600,11 +514,5 @@ final class HierarchyBuilder {
 			'conditions'   => (array) ( $source['conditions'] ?? array() ),
 			'inherit'      => ! isset( $source['inherit'] ) || (bool) $source['inherit'],
 		);
-	}
-
-	/** @param string[] $names */
-	private static function list_in_words( array $names ): string {
-		$last = array_pop( $names );
-		return $names ? implode( ', ', $names ) . ' and ' . $last : (string) $last;
 	}
 }

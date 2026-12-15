@@ -470,7 +470,7 @@ final class HierarchyView {
 			'Beside a line with a published collection stand two numbers: what the newest scan found, and what visitors see in the collection now. They can differ, because the scan counts the memories that are about a subject and the collection lists the memories that are filed under it. Open the line to read why.',
 			'When the site holds nothing to count a collection from, it is listed under "Data that is missing", with one sentence for each thing that is missing.',
 			'Names are put in groups only when the memories themselves carry the state or the year, or Scouting Memories Discovery says the site holds that way of grouping. One group is no grouping.',
-			sprintf( 'A name that holds %d%% or more of the memories of its kind is recommended as a card of its own, so that it does not crowd out the others.', (int) round( 100 * Config::coverage()['concentration_share'] ) ),
+			'A single name (one council, camp or lodge) is never recommended as a card of its own: it is reached through its group or the General Index.',
 			sprintf( 'Two collections under one parent are flagged as much the same when the memories in both are %d%% or more of all the memories the two hold together. Neither is dropped.', (int) round( 100 * Config::hierarchy()['much_the_same_share'] ) ),
 			'How many names a registry holds is never a reason and never counted. No word is recommended because it is frequent.',
 			'A complete A to Z list is never recommended: those lists are in the General Index.',

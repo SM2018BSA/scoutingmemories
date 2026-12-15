@@ -18,7 +18,6 @@ use ScoutingMemories\Analysis\Domain\Contract\Answer;
 use ScoutingMemories\Analysis\Domain\Contract\ContractVersion;
 use ScoutingMemories\Analysis\Domain\Coverage\Aboutness;
 use ScoutingMemories\Analysis\Domain\Coverage\Breakdown;
-use ScoutingMemories\Analysis\Domain\Coverage\Concentration;
 use ScoutingMemories\Analysis\Domain\Coverage\Decades;
 use ScoutingMemories\Analysis\Domain\Coverage\FilingRows;
 use ScoutingMemories\Analysis\Domain\Coverage\MemorySets;
@@ -432,14 +431,6 @@ sma_true( 'Only in the description: a passing mention', ! Aboutness::is_about( F
 sma_true( 'Only in the PDF text: a passing mention', ! Aboutness::is_about( FieldFlags::OCR ) );
 $split = Aboutness::split( MemorySets::of( array( 1 ) ), array( 1 => FieldFlags::OCR, 2 => FieldFlags::TITLE | FieldFlags::OCR, 3 => FieldFlags::EXCERPT, 4 => FieldFlags::OCR ) );
 sma_same( 'A memory that carries the term is about it, whatever its text says; one counted as about is never a passing mention too', array( array( 1, 2 ), array( 3, 4 ) ), array( array_keys( $split['about'] ), array_keys( $split['passing'] ) ) );
-
-// ---- Coverage: one name that holds a large share -------------------------------------------
-
-$names = array( 'herkimer' => MemorySets::of( range( 1, 50 ) ), 'baltimore' => MemorySets::of( range( 51, 60 ) ), 'small' => MemorySets::of( array( 61 ) ) );
-sma_same( 'A name with a quarter or more of the memories of its kind is a leader; the others are not', array( 'herkimer' => 0.82 ), Concentration::leaders( $names, 61, 0.25 ) );
-sma_same( 'Nothing to share out: no leader', array(), Concentration::leaders( $names, 0, 0.25 ) );
-sma_same( 'Three leading names carried together by most memories of the smallest: that many', 40, Concentration::together( array( MemorySets::of( range( 1, 50 ) ), MemorySets::of( range( 5, 44 ) ), MemorySets::of( range( 1, 60 ) ) ), 0.8 ) );
-sma_same( 'Rarely together, or only one name: nothing to say', array( 0, 0 ), array( Concentration::together( array( MemorySets::of( range( 1, 50 ) ), MemorySets::of( range( 45, 90 ) ) ), 0.8 ), Concentration::together( array( MemorySets::of( array( 1 ) ) ), 0.8 ) ) );
 
 // ---- Coverage: names written with a number ------------------------------------------------
 

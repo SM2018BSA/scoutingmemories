@@ -249,7 +249,6 @@ final class Services {
 			fn() => new HierarchyBuilder(
 				$this->examiner(),
 				$this->set_resolver(),
-				$this->coverage(),
 				$this->hierarchy_store(),
 				$this->recommendations(),
 				$this->manual(),
