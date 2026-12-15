@@ -57,6 +57,8 @@
 @source "../../../../sm-forms/wp-content/plugins/scouting-forms/src";
 @source "../../../../sm-forms/wp-content/plugins/scouting-forms/views";
 @source "../../../../sm-forms/wp-content/plugins/scouting-forms/compat";
+@source "../../plugins/scouting-memories-discovery";
+@source "../../../../sm-forms/wp-content/plugins/scouting-memories-discovery";
 @source "./javascript";
 
 /**

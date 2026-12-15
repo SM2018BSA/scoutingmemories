@@ -120,6 +120,10 @@ class FormTemplate {
             $html .= sprintf('<input type="hidden" name="sm_entry_id" value="%d" />', $editId);
         }
         $html .= SpamGuard::fields((int) $form['id']);
+        // Another plugin may add a box of its own above the button, and queue its script here.
+        // It is handed the form, its fields and what is being shown (entry_id is set when an
+        // entry is being edited). With nothing listening, nothing is added.
+        $html .= (string) apply_filters('sm_forms_form_extra_html', '', $form, $fields, $state);
         $html .= self::submit($form, $fields, count($pages) > 1, $editId > 0);
         $html .= '</div></fieldset></div>';
         $html .= self::browserConfig($fields);

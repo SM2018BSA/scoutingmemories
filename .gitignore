@@ -20,6 +20,9 @@
 !/wp-content/plugins/scouting-pdf-embedder/
 !/wp-content/plugins/scouting-forms/
 !/wp-content/plugins/scouting-memories-core/
+!/wp-content/plugins/scouting-memories-discovery/
+!/wp-content/plugins/scouting-memories-taxonomy/
+!/wp-content/plugins/scouting-memories-analysis/
 
 !/wp-content/mu-plugins/
 /wp-content/mu-plugins/*

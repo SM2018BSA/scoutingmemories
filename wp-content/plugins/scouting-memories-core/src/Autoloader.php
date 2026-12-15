@@ -39,6 +39,7 @@ final class Autoloader {
 		'Query'               => 'Query.php',
 		'SearchForm'          => 'SearchForm.php',
 		'StateEntry'          => 'StateEntry.php',
+		'Taxonomy'            => 'Taxonomy.php',
 		'View'                => 'View.php',
 	];
 
