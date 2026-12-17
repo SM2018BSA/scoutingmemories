@@ -57,6 +57,14 @@ final class Access {
 		return self::has_role( array( 'administrator' ) );
 	}
 
+	/** Row J (2026-12-16): the Subjects tab, the Historical Dictionaries of the Scouting
+	 *  Memories Taxonomy plugin. Shown while that plugin is on, to whoever holds its right to
+	 *  keep the dictionaries (administrator, manager and historian, given by that plugin from
+	 *  the role, so the site's capability denies do not hide it). */
+	public static function can_see_subjects_tab(): bool {
+		return Dashboard\SubjectsTab::can_use();
+	}
+
 	/** Row D (approved fix, amended): the Add a Council / Camp / Lodge pages. Same
 	 *  role set as the Indexing tab — the roles that were given add_council/add_camp/
 	 *  add_lodge when the site was set up. */
@@ -102,7 +110,7 @@ final class Access {
 	/** Row I: the my-account deep-link whitelists (the new theme's tab JS reads these
 	 *  server-side; anything else falls back to the default tab). */
 	public static function allowed_tabs(): array {
-		return array( 'myHome', 'myPosts', 'myMedia', 'myDefaults', 'myIndexing', 'myAdmin', 'myAdmin2' );
+		return array( 'myHome', 'myPosts', 'myMedia', 'myDefaults', 'myIndexing', 'mySubjects', 'myAdmin', 'myAdmin2' );
 	}
 
 	/** The My Account tabs the current visitor can see, in page order. Asking for any other
@@ -116,6 +124,9 @@ final class Access {
 		$tabs[] = 'myDefaults';
 		if ( self::can_see_indexing_tab() ) {
 			$tabs[] = 'myIndexing';
+		}
+		if ( self::can_see_subjects_tab() ) {
+			$tabs[] = 'mySubjects';
 		}
 		if ( self::can_see_admin_tabs() ) {
 			$tabs[] = 'myAdmin';

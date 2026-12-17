@@ -70,14 +70,24 @@ final class RestRoutes {
 			)
 		);
 
-		// The dictionary, as the review and rule screens need it.
+		// The dictionary: read by the review and rule screens, read and changed by the Subjects
+		// tab of the My Account page. Each change is one call of the dictionary service.
+		$key  = '/entries/(?P<key>[a-z0-9-]+)';
+		$dict = $s->dictionary();
 		$this->route( 'GET', '/entries', 'smt_review', fn( $r ) => $this->entries( $r ) );
-		$this->route(
-			'POST',
-			'/entries/(?P<key>[a-z0-9-]+)/words',
-			'smt_manage_vocabulary',
-			fn( $r ) => $s->dictionary()->add_word( (string) $r['key'], (string) $r->get_param( 'kind' ), (string) $r->get_param( 'value' ) )
-		);
+		$this->route( 'GET', $key, 'smt_review', fn( $r ) => $this->entry( (string) $r['key'] ) );
+		$this->route( 'POST', '/entries', 'smt_manage_vocabulary', fn( $r ) => $dict->propose( self::proposal( $r ) ) );
+		$this->route( 'POST', $key . '/rename', 'smt_manage_vocabulary', fn( $r ) => $dict->rename( (string) $r['key'], (string) $r->get_param( 'name' ), null === $r->get_param( 'keep_old' ) || rest_sanitize_boolean( $r->get_param( 'keep_old' ) ) ) );
+		$this->route( 'POST', $key . '/correct', 'smt_manage_vocabulary', fn( $r ) => $dict->correct( (string) $r['key'], is_array( $r->get_param( 'changes' ) ) ? $r->get_param( 'changes' ) : array() ) );
+		$this->route( 'POST', $key . '/approve', 'smt_manage_vocabulary', fn( $r ) => $dict->approve( (string) $r['key'] ) );
+		$this->route( 'POST', $key . '/candidate', 'smt_manage_vocabulary', fn( $r ) => $dict->return_to_candidate( (string) $r['key'] ) );
+		$this->route( 'POST', $key . '/deprecate', 'smt_manage_vocabulary', fn( $r ) => $dict->deprecate( (string) $r['key'] ) );
+		$this->route( 'POST', $key . '/verify', 'smt_manage_vocabulary', fn( $r ) => $dict->correct( (string) $r['key'], array( 'verification_status' => Entry::VERIFIED ) ) );
+		$this->route( 'POST', $key . '/remove', 'smt_manage_vocabulary', fn( $r ) => $dict->remove_candidate( (string) $r['key'] ) );
+		$this->route( 'POST', $key . '/merge', 'smt_manage_vocabulary', fn( $r ) => $dict->merge( (string) $r['key'], (string) $r->get_param( 'into' ) ) );
+		$this->route( 'POST', $key . '/words', 'smt_manage_vocabulary', fn( $r ) => $dict->add_word( (string) $r['key'], (string) $r->get_param( 'kind' ), (string) $r->get_param( 'value' ) ) );
+		$this->route( 'DELETE', $key . '/words', 'smt_manage_vocabulary', fn( $r ) => $dict->remove_word( (string) $r['key'], (string) $r->get_param( 'kind' ), (string) $r->get_param( 'value' ) ) );
+		$this->route( 'POST', $key . '/words/remove', 'smt_manage_vocabulary', fn( $r ) => $dict->remove_word( (string) $r['key'], (string) $r->get_param( 'kind' ), (string) $r->get_param( 'value' ) ) );
 
 		// Classification Rules. A rule's key has a slash in it, so it travels as a parameter.
 		$this->route( 'GET', '/rules', 'smt_manage_rules', fn( $r ) => $this->rules( $r ) );
@@ -162,31 +172,96 @@ final class RestRoutes {
 		return $filter;
 	}
 
-	/** @return array<string,mixed> Subjects in use, for choosing one. */
+	/**
+	 * A page of entries. Without a state: the approved entries and the candidates.
+	 *
+	 * @return array<string,mixed> entries, total (how many there are with this filter), domains.
+	 */
 	private function entries( \WP_REST_Request $request ): array {
-		$found = $this->services->entries()->find_all(
-			array(
-				'status' => array( Entry::APPROVED, Entry::CANDIDATE ),
-				'search' => (string) ( $request->get_param( 'search' ) ?? '' ),
-				'limit'  => 500,
+		$status = (string) ( $request->get_param( 'status' ) ?? '' );
+		$states = array(
+			''                 => array( Entry::APPROVED, Entry::CANDIDATE ),
+			'all'              => array(),
+			Entry::CANDIDATE   => array( Entry::CANDIDATE ),
+			Entry::APPROVED    => array( Entry::APPROVED ),
+			Entry::DEPRECATED  => array( Entry::DEPRECATED ),
+		);
+		if ( ! isset( $states[ $status ] ) ) {
+			return Answer::error( Answer::INVALID, 'The state must be candidate, approved, deprecated or all.' );
+		}
+		$domain = (string) ( $request->get_param( 'domain' ) ?? '' );
+		if ( '' !== $domain && ! isset( Config::domains()[ $domain ] ) ) {
+			return Answer::error( Answer::INVALID, 'Choose a kind from the list of kinds.' );
+		}
+		$filter = array(
+			'status' => $states[ $status ],
+			'domain' => $domain,
+			'search' => (string) ( $request->get_param( 'search' ) ?? '' ),
+		);
+		$found  = $this->services->entries()->find_all(
+			$filter + array(
+				'limit'  => max( 1, min( 500, (int) ( $request->get_param( 'limit' ) ?? 500 ) ) ),
+				'offset' => max( 0, (int) ( $request->get_param( 'offset' ) ?? 0 ) ),
 			)
 		);
 		return Answer::ok(
 			array(
 				'entries' => array_map(
 					static fn( Entry $entry ): array => array(
-						'entry_key'        => $entry->entry_key,
-						'canonical_name'   => $entry->canonical_name,
-						'domain'           => $entry->domain,
-						'parent_entry_key' => $entry->parent_entry_key,
-						'status'           => $entry->status,
-						'aliases'          => $entry->aliases,
+						'entry_key'           => $entry->entry_key,
+						'canonical_name'      => $entry->canonical_name,
+						'domain'              => $entry->domain,
+						'parent_entry_key'    => $entry->parent_entry_key,
+						'status'              => $entry->status,
+						'aliases'             => $entry->aliases,
+						'verification_status' => $entry->verification_status,
+						'memories'            => self::memory_count( $entry ),
 					),
 					$found
 				),
+				'total'   => $this->services->entries()->count_all( $filter ),
 				'domains' => Config::domains(),
 			)
 		);
+	}
+
+	/** @return array<string,mixed> One entry with all its parts (contract 5.2), memories, and the kinds to choose from. */
+	private function entry( string $entry_key ): array {
+		$entry = $this->services->entries()->find_by_key( $entry_key );
+		if ( ! $entry ) {
+			return Answer::error( Answer::NOT_FOUND, sprintf( 'The dictionary has no entry with the key %s.', $entry_key ) );
+		}
+		return Answer::ok(
+			array(
+				'entry'   => $entry->to_array() + array( 'memories' => self::memory_count( $entry ) ),
+				'domains' => Config::domains(),
+			)
+		);
+	}
+
+	/** How many published memories are filed under the entry's subject: WordPress's own count of the term. 0 with no term. */
+	private static function memory_count( Entry $entry ): int {
+		if ( ! $entry->term_id ) {
+			return 0;
+		}
+		$term = get_term( $entry->term_id, Entry::TAXONOMY );
+		return $term instanceof \WP_Term ? (int) $term->count : 0;
+	}
+
+	/** @return array<string,mixed> The parts of a new entry that a request may give. */
+	private static function proposal( \WP_REST_Request $request ): array {
+		$data = array();
+		foreach ( array( 'entry_key', 'canonical_name', 'domain', 'parent_entry_key', 'date_start', 'date_end' ) as $part ) {
+			if ( is_scalar( $request->get_param( $part ) ) ) {
+				$data[ $part ] = (string) $request->get_param( $part );
+			}
+		}
+		foreach ( array( 'aliases', 'ocr_variants', 'supporting_terms', 'exclusion_terms', 'source_refs' ) as $part ) {
+			if ( is_array( $request->get_param( $part ) ) ) {
+				$data[ $part ] = $request->get_param( $part );
+			}
+		}
+		return $data;
 	}
 
 	/** @return array<string,mixed> Every rule's newest version. */

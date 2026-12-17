@@ -444,6 +444,26 @@ A find in the text only is no longer filed as one of many. All ten filing batche
 - The words and rules were corrected with `tests/browser/corrective-helper.php`, through the plugin's services as the administrator test login. Undoing, approving and filing were clicked.
 - The clean-up for deleted memories also removes their log rows. 30 batches in which every memory had been deleted are therefore no longer on Rollback.
 
+### Dictionary routes for the My Account page, 2026-12-16
+
+The Subjects tab of the front-end My Account page (built in the theme and the core plugin) reads and changes the dictionary through these routes under `sm-taxonomy/v1`. It sends the person's cookie and the `wp_rest` nonce in `X-WP-Nonce`. Every answer has the contract's shape (5.7): `ok`, `errors` (each with `code` and `message`), and the parts named below. A refusal by the service comes with 403 (not allowed), 404 (not found), 400 (invalid) or 409 (conflict). A person without the route's right gets WordPress's own 403 (401 when not signed in). Each change is one call of `DictionaryService`, which checks `smt_manage_vocabulary` again itself.
+
+| Route | Right | Sent | Answer, besides ok and errors |
+|---|---|---|---|
+| `GET /entries` | `smt_review` | `status` (candidate, approved, deprecated or all; none = approved and candidates), `domain` (a kind's slug), `search` (name or key), `limit` (1–500, 500 if none), `offset` | `entries` (each: entry_key, canonical_name, domain, parent_entry_key, status, aliases, verification_status, memories), `total`, `domains` |
+| `GET /entries/{key}` | `smt_review` | | `entry` (every part of contract 5.2 and memories), `domains` |
+| `POST /entries` | `smt_manage_vocabulary` | canonical_name, domain; optional entry_key, aliases[], parent_entry_key, date_start, date_end, ocr_variants[], supporting_terms[], exclusion_terms[], source_refs[] | `entry_key` (also on a held name, of the entry that holds it) |
+| `POST /entries/{key}/rename` | `smt_manage_vocabulary` | `name`, `keep_old` (true if none) | `name`, `old_name`, `kept`, `entry_key` |
+| `POST /entries/{key}/correct` | `smt_manage_vocabulary` | `changes`: any parts of contract 5.2; the key and the state are not changed | `entry_key` |
+| `POST /entries/{key}/approve`, `/candidate`, `/deprecate`, `/verify`, `/remove` | `smt_manage_vocabulary` | | as `DictionaryService` answers (`/remove` adds `name`) |
+| `POST /entries/{key}/merge` | `smt_manage_vocabulary` | `into`: the key of the entry that stays | as `DictionaryService::merge` answers |
+| `POST /entries/{key}/words` | `smt_manage_vocabulary` | `kind` (alias, ocr_variant, supporting, exclusion), `value` | `entry_key` |
+| `DELETE /entries/{key}/words`, or `POST /entries/{key}/words/remove` | `smt_manage_vocabulary` | `kind`, `value` | `entry_key` |
+
+- `memories` is WordPress's own count of the entry's subject: the published memories filed under it. It is 0 when the entry has no subject. It can differ from Discovery's public count when a published memory has a password or a role limit.
+- An entry has no description or notes field. What comes closest is `source_refs`, shown as **Sources** on Historical Dictionaries.
+- Checked by `tests/integration/rest-dictionary.php` (every route as `smtest_historian`, `smtest_subscriber` and a visitor) and, over real HTTP with the nonce, `tests/browser/rest-dictionary.mjs`.
+
 ### Numbers of sections and units, 2026-12-14
 
 Eighteen memories with their subject in the title were not found, because of how the number or name is written there. The words and rules were corrected in general form with `tests/browser/corrective-numbers.php`, through the plugin's services as the administrator test login. The archive was read again (job 757), all twenty titles newly found were read, and eighteen results were approved and filed by clicking. The site holds 467 filed links; the 449 from before are all still there.
@@ -463,7 +483,7 @@ Eighteen memories with their subject in the title were not found, because of how
 
 Historical Dictionaries has **Rename** in each row of a candidate or an approved entry, for whoever may use the other dictionary buttons. The key and the subject's slug stay. The old name is kept as another name unless the tick is taken off. Like the other changes to an entry, it is written down as the entry's time of change, and a kept name with who added it and when; the plugin keeps no separate history of names. Checked by `tests/integration/rename.php` and, by clicking, `tests/browser/rename.mjs`.
 
-### Proof run of every suite, 2026-12-14
+### Proof run of every suite, 2026-12-16
 
 Run on the final files, against the site as it stands after the corrections above: 33 approved subjects (24 National Jamboree, 9 topical), their validated rules, 467 filed links, 180 batches in the log, the waiting results of job 757.
 
@@ -484,6 +504,8 @@ Run on the final files, against the site as it stands after the corrections abov
 | `tests/forms/box-browser.mjs` | 19 checks, all pass |
 | `tests/integration/rename.php` | 23 checks, all pass |
 | `tests/integration/numbered.php` | 39 checks, all pass |
+| `tests/integration/rest-dictionary.php` | 36 checks, all pass |
+| `tests/browser/rest-dictionary.mjs` | 12 checks, all pass |
 | `tests/browser/rename.mjs` | 33 checks, all pass |
 | `tests/browser/topical.mjs` | 46 checks, all pass |
 | `tests/browser/click-through.mjs` (every screen, about 25 minutes) | 230 checks, all pass |

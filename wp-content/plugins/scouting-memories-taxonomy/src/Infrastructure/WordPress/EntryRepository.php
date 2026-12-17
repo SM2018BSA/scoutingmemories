@@ -20,6 +20,38 @@ final class EntryRepository {
 	public function find_all( array $args = array() ): array {
 		global $wpdb;
 
+		list( $where, $values ) = $this->filter( $args );
+		$limit  = max( 1, min( 5000, (int) ( $args['limit'] ?? 5000 ) ) );
+		$offset = max( 0, (int) ( $args['offset'] ?? 0 ) );
+		$table  = Schema::table( 'entries' );
+		$sql    = "SELECT e.* FROM {$table} e WHERE {$where} ORDER BY e.domain, e.canonical_name, e.id LIMIT %d OFFSET %d";
+
+		$values[] = $limit;
+		$values[] = $offset;
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- built from fixed pieces and placeholders only.
+		return $this->hydrate( (array) $wpdb->get_results( $wpdb->prepare( $sql, $values ), ARRAY_A ) );
+	}
+
+	/** @param array<string,mixed> $args As find_all(); limit and offset make no difference. */
+	public function count_all( array $args = array() ): int {
+		global $wpdb;
+		list( $where, $values ) = $this->filter( $args );
+		$table = Schema::table( 'entries' );
+		$sql   = "SELECT COUNT(*) FROM {$table} e WHERE {$where}";
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- built from fixed pieces and placeholders only.
+		return (int) $wpdb->get_var( $values ? $wpdb->prepare( $sql, $values ) : $sql );
+	}
+
+	/**
+	 * The WHERE part of find_all() and count_all(), with its values.
+	 *
+	 * @param array<string,mixed> $args
+	 * @return array{0:string,1:array<int,mixed>}
+	 */
+	private function filter( array $args ): array {
+		global $wpdb;
+
 		$where  = array( '1=1' );
 		$values = array();
 
@@ -49,17 +81,7 @@ final class EntryRepository {
 			$where[] = 'e.entry_key IN (' . implode( ',', array_fill( 0, count( $keys ), '%s' ) ) . ')';
 			$values  = array_merge( $values, array_values( $keys ) );
 		}
-
-		$limit  = max( 1, min( 5000, (int) ( $args['limit'] ?? 5000 ) ) );
-		$offset = max( 0, (int) ( $args['offset'] ?? 0 ) );
-		$table  = Schema::table( 'entries' );
-		$sql    = "SELECT e.* FROM {$table} e WHERE " . implode( ' AND ', $where ) . ' ORDER BY e.domain, e.canonical_name, e.id LIMIT %d OFFSET %d';
-
-		$values[] = $limit;
-		$values[] = $offset;
-
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- built from fixed pieces and placeholders only.
-		return $this->hydrate( (array) $wpdb->get_results( $wpdb->prepare( $sql, $values ), ARRAY_A ) );
+		return array( implode( ' AND ', $where ), $values );
 	}
 
 	/**

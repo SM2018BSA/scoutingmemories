@@ -1,7 +1,7 @@
 <?php
 /**
  * The My Account dashboard: the profile column and the tabbed panels (Home, Posts,
- * Media, Defaults, Indexing, Admin, Admin 2).
+ * Media, Defaults, Indexing, Subjects, Admin, Admin 2).
  *
  * Presentation only. Who sees which tab comes from the core plugin's Access class;
  * which tab is open comes from its Tabs class (worked out on the server, from
@@ -104,6 +104,9 @@ $smem_main_class = Scouting_Memories_2026_UI::classes(
 						<?php if ( Access::can_see_indexing_tab() ) : ?>
 							<label class="<?php echo esc_attr( $smem_tab_class ); ?>" for="tab-myIndexing"><input class="sr-only" type="radio" name="ma-tab" id="tab-myIndexing"<?php checked( 'myIndexing', $smem_tab ); ?>><?php esc_html_e( 'Indexing', 'scouting-memories-2026' ); ?></label>
 						<?php endif; ?>
+						<?php if ( Access::can_see_subjects_tab() ) : ?>
+							<label class="<?php echo esc_attr( $smem_tab_class ); ?>" for="tab-mySubjects"><input class="sr-only" type="radio" name="ma-tab" id="tab-mySubjects"<?php checked( 'mySubjects', $smem_tab ); ?>><?php esc_html_e( 'Subjects', 'scouting-memories-2026' ); ?></label>
+						<?php endif; ?>
 						<?php if ( Access::can_see_admin_tabs() ) : ?>
 							<label class="<?php echo esc_attr( $smem_tab_class ); ?>" for="tab-myAdmin"><input class="sr-only" type="radio" name="ma-tab" id="tab-myAdmin"<?php checked( 'myAdmin', $smem_tab ); ?>><?php esc_html_e( 'Admin', 'scouting-memories-2026' ); ?></label>
 							<?php // Admin 2 has no tab to click: it opens from the Users list's Edit links, so its label stays hidden and its radio is switched off unless it is the open one. ?>
@@ -138,6 +141,12 @@ $smem_main_class = Scouting_Memories_2026_UI::classes(
 						<?php if ( Access::can_see_indexing_tab() ) : ?>
 							<div class="hidden p-4 group-has-[#tab-myIndexing:checked]:block" data-ma="pane" id="pane-myIndexing">
 								<?php get_template_part( 'template-parts/account/indexing', null, $smem_part_args ); ?>
+							</div>
+						<?php endif; ?>
+
+						<?php if ( Access::can_see_subjects_tab() ) : ?>
+							<div class="hidden p-4 group-has-[#tab-mySubjects:checked]:block" data-ma="pane" id="pane-mySubjects">
+								<?php get_template_part( 'template-parts/account/subjects' ); ?>
 							</div>
 						<?php endif; ?>
 
